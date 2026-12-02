@@ -44,4 +44,19 @@ Tarefas e progresso ficam em `state.json`, preferências em `settings.json` e os
 em `notes.json`. O mural usa arquivo próprio, versionado, com escrita atômica, backup e recuperação de
 arquivo corrompido; o formato de `state.json` não foi alterado.
 
+## Versão web
+
+A versão web fica em `web/`, separada do aplicativo Java. Para executá-la localmente, use `npm ci` e `npm run dev`
+nessa pasta. Para validar a compilação de produção, use `npm run build`; os arquivos prontos são gerados em `web/dist/`.
+
+As imagens de referência do Java são geradas por `web/scripts/render-java-reference.ps1` e ficam em
+`web/tests/references/java/`. O script usa o `PreviewRenderer` existente, que chama o mesmo caminho de desenho da
+aplicação (`NotebookCanvas.paintScene` → `MainScene.paint` → `Surface`).
+
+Para Vercel, use a branch `web-mobile` como alvo de prévia. Não configure `main` como branch de produção enquanto
+ela não contiver `web/`; nenhum deploy foi feito.
+
+Pendência importante da Etapa 4: incluir nas referências visuais um estado com bilhetes no Little Notes e conquistas
+desbloqueadas.
+
 Estado do desenvolvimento, estrutura e instruções de continuação: **`docs/PROGRESSO.md`**.
