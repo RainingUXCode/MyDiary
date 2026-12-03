@@ -1,6 +1,7 @@
 import type { AssetId } from './assets'
 import { displayFont, loadFonts, bodyFont, secondaryFont } from './fonts'
 import { Layout, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './layout'
+import { javaRoundRectPath } from './java-shapes'
 import type { Rect } from './layout'
 import type { ScreenModel } from './screen-model'
 import { SpriteCache } from './sprite-cache'
@@ -68,6 +69,29 @@ const pencil = (ctx: CanvasRenderingContext2D, box: Rect): void => {
   ctx.strokeStyle = '#8e2a5c'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
   ctx.beginPath(); ctx.moveTo(-4.5, 5); ctx.lineTo(-4.5, -15); ctx.lineTo(4.5, -15); ctx.lineTo(4.5, 5); ctx.lineTo(0, 14); ctx.closePath(); ctx.stroke()
   ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(4, 5); ctx.stroke()
+  ctx.restore()
+}
+/** MainScene.taskPageButton em repouso (hover, pressionado e foco pertencem à etapa de interação). */
+const taskPageButton = (ctx: CanvasRenderingContext2D, r: Rect, left: boolean, enabled: boolean): void => {
+  const diameter = 23, cx = r.x + r.width / 2, cy = r.y + r.height / 2, radius = diameter / 2
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  const gradient = ctx.createLinearGradient(0, cy - radius, 0, cy + radius)
+  gradient.addColorStop(0, enabled ? '#fff2b4' : '#fff7e7'); gradient.addColorStop(1, enabled ? '#ffc354' : '#f9e6bf')
+  ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = gradient; ctx.fill()
+  ctx.strokeStyle = enabled ? '#b96720' : '#ddba97'; ctx.lineWidth = 1.7; ctx.stroke()
+  // Arc2D(42°, 101°) do Java é anti-horário na tela; no Canvas os ângulos crescem no sentido horário.
+  const inset = 2.5, degrees = Math.PI / 180
+  ctx.beginPath(); ctx.arc(cx, cy, radius - inset, -(42 + 101) * degrees, -42 * degrees)
+  ctx.strokeStyle = `rgba(255,255,255,${(enabled ? 225 : 170) / 255})`; ctx.lineWidth = 1.5; ctx.stroke()
+  const dx = left ? 2.8 : -2.8, dy = 4.5
+  ctx.beginPath(); ctx.moveTo(cx + dx, cy - dy); ctx.lineTo(cx - dx, cy); ctx.lineTo(cx + dx, cy + dy)
+  ctx.strokeStyle = enabled ? '#8a4a10' : '#cba982'; ctx.lineWidth = 2.7; ctx.stroke()
+  ctx.restore()
+}
+/** Borda tracejada sobre o caminho do RoundRectangle2D do Java: a fase 0 começa no mesmo ponto. */
+const dashedRoundRect = (ctx: CanvasRenderingContext2D, r: Rect, arc: number, dash: readonly number[], color: string, lineWidth: number): void => {
+  ctx.save(); ctx.setLineDash([...dash]); ctx.lineDashOffset = 0; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); javaRoundRectPath(ctx, r, arc); ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.stroke()
   ctx.restore()
 }
 /** Contorno do título das faixas em MainScene.ribbon: branco com alfa 200. */
@@ -188,12 +212,15 @@ export class MainScene {
   private async tasks(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     await s.sprite('badgeCloud', Layout.mainBadge)
     centered(ctx, `${m.taskPages.current + 1}/${m.taskPages.count}`, displayFont(28), moved(scaled(Layout.mainBadge, .88), 0, 3), '#8a4a10')
+    taskPageButton(ctx, Layout.taskPagePrevious, true, m.taskPages.current > 0)
+    taskPageButton(ctx, Layout.taskPageNext, false, m.taskPages.current + 1 < m.taskPages.count)
     for (let i = 0; i < 6; i++) {
       const r = Layout.row(i), task = m.tasks[i]
       if (!task) {
         ctx.save(); ctx.globalAlpha = .55; await s.sprite('pending', r, SliceSpecs.row); ctx.restore()
         const insetX = 8, insetY = 7
-        ctx.save(); ctx.setLineDash([6,5]); ctx.lineCap='round'; ctx.lineJoin='round'; rounded(ctx, { x:r.x+insetX,y:r.y+insetY,width:r.width-2*insetX,height:r.height-2*insetY }, r.height-2*insetY, 'rgba(0,0,0,0)', 'rgba(234,95,147,.70)', 1.5); ctx.restore()
+        // MainScene.emptySlot: arco = altura interna, traço 1,5, padrão 6/5, #EA5F93 com alfa 179.
+        dashedRoundRect(ctx, { x: r.x + insetX, y: r.y + insetY, width: r.width - 2 * insetX, height: r.height - 2 * insetY }, r.height - 2 * insetY, [6, 5], `rgba(234,95,147,${179 / 255})`, 1.5)
         const check = { x:r.x+r.height*.67-r.height*.55/2, y:r.y+r.height*.225, width:r.height*.55, height:r.height*.55 }
         const heart = await this.image('heartOutlineSmall'); ctx.save(); ctx.globalAlpha=.82; await s.sprite('heartOutlineSmall',fitInside(heart,scaled(check,.8))); ctx.restore()
         const x=r.x+r.height*1.25, shown=fit(ctx,'espaço livre',secondaryFont(24),r.x+r.width-r.height*.6-x)
@@ -257,7 +284,8 @@ export class MainScene {
     gradient.addColorStop(0, '#fffdfb'); gradient.addColorStop(1, '#fff1ee')
     rounded(ctx, r, 30, gradient, '#8e2a5c', 2.6)
     if (summary) {
-      ctx.save(); ctx.setLineDash([7,6]); rounded(ctx, { x:r.x+13,y:r.y+13,width:r.width-26,height:r.height-26 },22,'rgba(0,0,0,0)','#e7a3bd',1.8); ctx.restore()
+      // ProceduralArt.panel: borda interna a 13 px, arco 30 − 8, traço 1,8, padrão 7/6, BORDER_SOFT.
+      dashedRoundRect(ctx, { x: r.x + 13, y: r.y + 13, width: r.width - 26, height: r.height - 26 }, 30 - 8, [7, 6], '#e7a3bd', 1.8)
     }
   }
 

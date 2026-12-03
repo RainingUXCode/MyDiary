@@ -13,6 +13,7 @@ export const Layout = {
   textField: mock(358, 68, 1190, 133), add: mock(1222, 65, 1462, 133),
   mainPanel: mock(351, 170, 966, 655), mainRibbon: mock(395, 155, 617, 217), mainRibbonWide: mock(380, 155, 650, 217),
   clear: mock(815, 180, 945, 229), mainBadge: mock(813, 140, 911, 216),
+  taskPagePrevious: mock(775, 160, 809, 196), taskPageNext: mock(915, 160, 949, 196),
   summaryPanel: mock(991, 167, 1474, 650), summaryRibbon: mock(1027, 153, 1228, 212),
   summaryHeart: mock(1037, 232, 1208, 352), summaryText: mock(1236, 255, 1385, 325),
   progressBar: mock(1037, 364, 1430, 401), notesArea: mock(1030, 414, 1225, 558),

@@ -115,6 +115,12 @@ Rodar a versão web localmente (na pasta `web/`): `npm install` e `npm run dev`,
 (estados fixos com `?state=<id>`, por exemplo `?state=tasks-notes-max`). Medição: `node tests/visual/measure-visual.mjs`
 e `node tests/visual/report-visual.mjs`.
 
+## Estado (rodada 4, parcial)
+
+- Feito: setas ‹ › da página e tracejados de “espaço livre” e do painel Resumo portados; resíduo fora das regiões no relatório; compostos regerados.
+- Achados não corrigidos: botão “+” dos bilhetes ausente na web; cantos dos painéis com raio 30 (Java: 15).
+- Falta: medir desempenho do texto 16× (DPR 1 e 2, CPU 4×, memória, redimensionamento contínuo) e, se necessário, a proposta Path2D com amostra.
+
 ## Pendências
 
 ### Obrigatório

@@ -96,6 +96,7 @@ export function buildRegions(model, dims, javaText) {
       }
       P(`row-${i + 1}`, task?.done ? { x: r.x - 2, y: r.y + 1, width: r.width + 1, height: r.height - 2 } : r)
     }
+    for (const [name, r] of [['previous', mock(775, 160, 809, 196)], ['next', mock(915, 160, 949, 196)]]) P(`task-page-${name}`, { x: cx(r) - 12.5, y: cy(r) - 12.5, width: 25, height: 25 })
     P('task-page-badge', Layout.mainBadge)
   }
   if (model.mode === 'OBSERVERS') {

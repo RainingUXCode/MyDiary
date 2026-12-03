@@ -4,7 +4,8 @@ import path from 'node:path'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { decodePng, encodePng, pngChunks } from './png.mjs'
-import { buildRegions, inkColorFor, textRegionFor } from './regions.mjs'
+import { buildRegions, inkColorFor, Layout, textRegionFor } from './regions.mjs'
+import { BASE_REGIONS, bandStats, clusters, HIGH, JOIN, outsideStats } from './residual.mjs'
 
 /*
  * Medição visual da Etapa 4 (somente informativa: nada reprova, nenhum limite definido aqui).
@@ -17,8 +18,8 @@ const sizes = [{ width: 1397, height: 742 }, { width: 1920, height: 1080 }]
 const baseReportDir = path.join(root, 'tests/visual/reports/etapa4')
 // VISUAL_OUT permite medir um experimento sem sobrescrever o relatório.
 const reportDir = process.env.VISUAL_OUT ? path.resolve(process.env.VISUAL_OUT) : baseReportDir
-// "Antes" desta rodada: capturas do commit c5a6adb, guardadas em pre-pencil-nav/.
-const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-pencil-nav')
+// "Antes" desta rodada: capturas do commit ecbf8cb, guardadas em pre-arrows-dash/.
+const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-arrows-dash')
 const referenceDir = path.join(root, 'tests/references/java/stage4')
 const assetsDir = path.join(root, 'public/assets')
 const probe = JSON.parse(await readFile(path.join(root, 'tests/fixtures/java/text-metrics.json'), 'utf8'))
@@ -157,6 +158,7 @@ try {
   await page.waitForFunction(state => document.querySelector('main')?.dataset.visualState === state && document.querySelector('canvas')?.dataset.ready === 'true', ids[0])
   await page.locator('canvas').screenshot({ animations: 'disabled' })
   const regionRows = [], totals = [], inkRows = [], shiftRows = [], colorRows = [], crops = [], captures = new Map()
+  const residualRows = [], dashRows = []
 
   for (const id of ids) {
     const model = JSON.parse(await readFile(path.join(root, `tests/fixtures/java/screens/${id}.json`), 'utf8'))
@@ -184,6 +186,17 @@ try {
         if (region.category === 'com texto') shiftRows.push({ state: id, viewport, name: region.name, ...bestShift(java.data, web.data, owner, index, region.rect, w, h) })
       })
       totals.push({ state: id, viewport, after: totalStats(java.data, web.data, w, h), before: totalStats(java.data, before.data, w, h) })
+      // Resíduo: o que nenhuma região cobre, e os agrupamentos de alto erro que sobram ali ou só nas bases.
+      const isBase = regions.map(r => BASE_REGIONS.has(r.name))
+      residualRows.push({ state: id, viewport, outside: outsideStats(java.data, web.data, owner, w, h), outsideBefore: outsideStats(java.data, before.data, owner, w, h),
+        outsideClusters: clusters(java.data, web.data, w, h, i => owner[i] < 0),
+        baseClusters: clusters(java.data, web.data, w, h, i => owner[i] >= 0 && isBase[owner[i]], i => regions[owner[i]].name) })
+      if (model.mode === 'TASKS') for (let i = model.tasks.length; i < 6; i++) {
+        const r = Layout.row(i), inner = { x: r.x + 8, y: r.y + 7, width: r.width - 16, height: r.height - 14 }
+        dashRows.push({ state: id, viewport, element: 'espaço livre', slot: i + 1, ...bandStats(java.data, before.data, web.data, w, h, g, inner, inner.height / 2) })
+      }
+      const sp = Layout.summaryPanel
+      dashRows.push({ state: id, viewport, element: 'painel Resumo', slot: 0, ...bandStats(java.data, before.data, web.data, w, h, g, { x: sp.x + 13, y: sp.y + 13, width: sp.width - 26, height: sp.height - 26 }, 11) })
       for (const metric of sidecar) {
         const regionName = textRegionFor(metric.region), index = regions.findIndex(r => r.name === regionName)
         if (index < 0) { inkRows.push({ state: id, viewport, region: metric.region, text: metric.text, missing: true }); continue }
@@ -352,6 +365,24 @@ try {
     await writeFile(path.join(reportDir, file), triptych([cap.java, cap.web, diffImage(cap.java, cap.web, cap.w, cap.h)], cap.w, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }))
     crops.push(file)
   }
+  // Recortes dos maiores agrupamentos não cobertos (um por posição: o mesmo elemento se repete entre estados).
+  const residualCrops = []
+  for (const [kind, field] of [['fora', 'outsideClusters'], ['base', 'baseClusters']]) {
+    const all = residualRows.flatMap(r => r[field].map(c => ({ ...c, state: r.state, viewport: r.viewport }))).sort((a, b) => b.pixels - a.pixels)
+    const picked = []
+    for (const c of all) {
+      if (picked.length === 8) break
+      if (picked.some(p => p.viewport === c.viewport && Math.abs(p.rect.x - c.rect.x) < 12 && Math.abs(p.rect.y - c.rect.y) < 12)) continue
+      picked.push(c)
+    }
+    for (const [n, c] of picked.entries()) {
+      const cap = captures.get(`${c.state}-${c.viewport}`), pad = 10
+      const x0 = Math.max(0, c.rect.x - pad), y0 = Math.max(0, c.rect.y - pad), x1 = Math.min(cap.w, c.rect.x + c.rect.width + pad), y1 = Math.min(cap.h, c.rect.y + c.rect.height + pad)
+      const file = `residual-${kind}-${String(n + 1).padStart(2, '0')}-3x.png`
+      await writeFile(path.join(reportDir, file), triptych([cap.java, cap.web, diffImage(cap.java, cap.web, cap.w, cap.h)], cap.w, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }))
+      residualCrops.push({ kind, file, ...c })
+    }
+  }
   const diagnostics = [
     ['ribbon-tarefas', 'tasks-notes-max', ['main-ribbon-sprite', 'main-ribbon-title']], ['ribbon-observadores', 'observers-notes-max', ['main-ribbon-sprite', 'main-ribbon-title']],
     ['ribbon-historico', 'history-notes-max', ['main-ribbon-sprite', 'main-ribbon-title']], ['ribbon-resumo', 'tasks-notes-max', ['summary-ribbon-sprite', 'summary-ribbon-title']],
@@ -361,6 +392,8 @@ try {
     ['rotulo-pagina', 'tasks-notes-max', ['task-page-label']], ['pilula-horario', 'history-notes-max', ['history-1-pill', 'history-1-time']],
     ['nav-list', 'tasks-notes-max', ['nav-list-button', 'nav-list-icon', 'nav-list-label']], ['nav-alerts', 'tasks-notes-max', ['nav-alerts-button', 'nav-alerts-icon', 'nav-alerts-label']],
     ['nav-record', 'tasks-notes-max', ['nav-record-button', 'nav-record-icon', 'nav-record-label']],
+    ['setas-pagina', 'tasks-notes-max', ['task-page-previous', 'task-page-badge', 'task-page-next']], ['espaco-livre', 'tasks-notes-max', ['task-5-empty-heart', 'task-5-empty-label', 'row-5']],
+    ['tracejado-resumo', 'tasks-notes-max', ['summary-panel', 'summary-ribbon-sprite']],
   ]
   for (const [label, state, names] of diagnostics) for (const size of sizes) await cropOf(`diag-${label}-${state}-${size.width}x${size.height}-3x.png`, state, `${size.width}x${size.height}`, names)
   const ranking = [...regionRows].sort((a, b) => b.meanChannelError - a.meanChannelError)
@@ -397,7 +430,7 @@ try {
   const environment = { os: `${os.type()} ${os.release()} ${os.arch()}`, chromium: version, javaProbe: probe.javaVersion, deviceScaleFactor: 1, sizes, dpr2 }
   await writeFile(path.join(reportDir, 'measurements.json'), JSON.stringify({ measurementOnly: true, environment, totals, regions: regionRows, ranking: ranking.map(r => `${r.state}|${r.viewport}|${r.name}`), distributions, inkBoxes: inkRows,
     inkSummary: { all: inkSummary(() => true), '1397x742': inkSummary(r => r.viewport === '1397x742'), '1920x1080': inkSummary(r => r.viewport === '1920x1080') },
-    textWidths: widthRows, widthSummary, burstCheck, bestShift: shiftRows, colorProfiles: colorRows, spriteCheck, decodeCheck, frameChunks: pngChunks(framePng), pngChunks: Object.fromEntries([...captures].map(([k, c]) => [k, c.chunks])), duplicates, crops }, null, 2))
+    textWidths: widthRows, widthSummary, burstCheck, residual: { high: HIGH, join: JOIN, frames: residualRows, crops: residualCrops }, dashBands: dashRows, bestShift: shiftRows, colorProfiles: colorRows, spriteCheck, decodeCheck, frameChunks: pngChunks(framePng), pngChunks: Object.fromEntries([...captures].map(([k, c]) => [k, c.chunks])), duplicates, crops }, null, 2))
   console.log(JSON.stringify({ version, regions: regionRows.length, inkRows: inkRows.length, duplicates: duplicates.length, burstCheck }, null, 0))
   await context.close()
 } finally { await browser?.close(); await server.close() }
