@@ -1,15 +1,14 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { decodePng } from './png.mjs'
 
 /*
  * Gera measurement-report.md a partir de measurements.json e dos registros de experimento.
- * Rodada: portes do Java (estrela, brilho, ribbon, centro visual, risco, rótulo, pílula), teste de
- * baseline fracionária, coalescência das pinturas. “Antes” = commit da Etapa 4 (pre-ribbon-port/).
+ * Rodada 3 da Etapa 4: lápis do campo, retângulo dos ícones de navegação, contorno/preenchimento dos
+ * rótulos (cobertura geométrica do texto) e compostos Java | Web | diff. “Antes” = commit c5a6adb (pre-pencil-nav/).
  */
 const dir = path.join(process.cwd(), 'tests/visual/reports/etapa4')
 const m = JSON.parse(await readFile(path.join(dir, 'measurements.json'), 'utf8'))
-const optional = async (file) => { try { return JSON.parse(await readFile(path.join(dir, file), 'utf8')) } catch { return null } }
-const baselineExperiment = await optional('experiment-fractional-baseline.json')
 const n = (v, d = 2) => v === null || v === undefined ? '—' : Number(v).toFixed(d)
 const pct = (v) => `${n(v)}%`
 const box = (b) => b.left === null ? '—' : `${b.left}/${b.right}/${b.top}/${b.bottom}`
@@ -21,22 +20,15 @@ const inkRows = m.inkBoxes.filter(r => !r.missing)
 const within = (rows, which, fields) => rows.filter(r => fields.every(f => r[which][f] !== null && r[which][f] <= 1)).length
 const meanOf = (rows, k) => rows.reduce((s, x) => s + x[k], 0) / (rows.length || 1)
 
-// Item 1: elementos portados, erro médio/canal da região (média entre os estados em que aparece).
+// Itens 1–3: elementos tratados nesta rodada, erro médio/canal da região (média entre os estados em que aparece).
 const ported = [
-  ['1a', 'Estrela da barra de progresso', 'progress-star', 'MainScene.summaryPanel: TINY_STAR 40×38 em sx = x + max(0,9h, w·fração) − 0,25h'],
-  ['1a', 'Brilho ao lado de “concluídas”', 'summary-sparkle', 'ProceduralArt.sparkleCluster(x + largura(“concluídas”) + 26, centerY + 6): raios 13 e 7, #FFD64D/#FFE48A'],
-  ['1b', 'Faixa “Tarefas”', 'main-ribbon-title', 'MainScene.ribbon: caixa 0,16w/0,27h/0,68w/0,55h, tamanho 31, contorno branco α=200', 'tasks-notes-max'],
-  ['1b', 'Faixa “Observadores”', 'main-ribbon-title', 'MainScene.ribbon: mais de 10 letras → tamanho 29; faixa larga', 'observers-notes-max'],
-  ['1b', 'Faixa “Histórico”', 'main-ribbon-title', 'MainScene.ribbon: título acentuado → y = 0,30h e tamanho 28', 'history-notes-max'],
-  ['1b', 'Faixa “Resumo”', 'summary-ribbon-title', 'MainScene.ribbon: mesma caixa; antes a web usava x+32/y+16/w−64 e branco opaco'],
-  ['1c', 'Placeholder do campo', 'input-placeholder', 'MainScene.textField: x = 1,25h, largura até maxX − 0,7h, baseline = TextPainter.visualCenterBaseline'],
-  ['1c', 'Bilhete 1', 'note-1-text', 'MainScene.littleNotes: textX = x+9, largura w−18, centrado na largura, visualCenterBaseline(centerY+1), recorte próprio'],
-  ['1c', 'Bilhete 2', 'note-2-text', 'idem'],
-  ['1c', 'Bilhete 3', 'note-3-text', 'idem'],
-  ['1d', 'Tarefa concluída 1 (risco)', 'task-1-title', 'TextPainter.strike: linha em centerY + 1, traço 2,2, ponta redonda', 'tasks-notes-max'],
-  ['1d', 'Rótulo da página de tarefas', 'task-page-label', 'MainScene.tasks: moved(scaled(badge, 0,88), 0, 3)'],
-  ['1d', 'Pílula de horário', 'history-1-pill', 'ProceduralArt.timePill: arco = altura (raio h/2), traço 1,8'],
-  ['1d', 'Horário dentro da pílula', 'history-1-time', 'TextPainter.centered na pílula (sem mudança; muda com a pílula)'],
+  ['1', 'Lápis do campo de texto', 'input-pencil', 'ProceduralArt.pencil: rotação 40°, escala h/30, corpo #F06FA0, reflexo #FFB6D0, madeira #FBD9A8, ponta e traço #8E2A5C (1,7), topo #FF9CBB'],
+  ['2', 'Ícone LIST (coração)', 'nav-list-icon', 'MainScene.navButton: fitInside(icon, iconGuide); grupo centrado pela largura visual do texto'],
+  ['2', 'Ícone ALERTS (estrela)', 'nav-alerts-icon', 'idem'],
+  ['2', 'Ícone RECORD (livro)', 'nav-record-icon', 'idem'],
+  ['3', 'Rótulo LIST', 'nav-list-label', 'TextPainter.draw: forma única, traço 5 (CAP/JOIN_ROUND) #B02A60 opaco, depois preenchimento branco'],
+  ['3', 'Rótulo ALERTS', 'nav-alerts-label', 'idem, contorno #6B2C91'],
+  ['3', 'Rótulo RECORD', 'nav-record-label', 'idem, contorno #8A3A10'],
 ]
 const portedRows = ported.flatMap(([item, label, name, source, state]) => sizes.map(v => {
   const rows = m.regions.filter(r => r.name === name && r.viewport === v && (!state || r.state === state) && r.pixels > 0)
@@ -44,30 +36,14 @@ const portedRows = ported.flatMap(([item, label, name, source, state]) => sizes.
 }))
 const inkOf = (region, state) => sizes.map(v => {
   const rows = inkRows.filter(r => r.region === region && r.viewport === v && (!state || r.state === state))
+  if (!rows.length) return null
   const maxOf = (which) => Math.max(...rows.flatMap(x => edges.map(f => x[which][f] ?? 0)))
   return [region + (state ? ` (${state})` : ''), v, rows.length, box(rows[0].java), box(rows[0].before), box(rows[0].web), maxOf('errorBefore'), maxOf('errorAfter')]
 })
 const portedInkTable = table(['Texto', 'Tamanho', 'Ocorrências', 'Java L/R/T/B', 'Web antes', 'Web depois', 'Máx. erro de borda antes', 'depois'],
-  [...inkOf('main-ribbon', 'tasks-notes-max'), ...inkOf('main-ribbon', 'observers-notes-max'), ...inkOf('main-ribbon', 'history-notes-max'), ...inkOf('summary-ribbon'),
-    ...inkOf('input-placeholder'), ...inkOf('note-1'), ...inkOf('note-2'), ...inkOf('note-3'), ...inkOf('task-page')])
-const colorTable = table(['Faixa', 'Estado/tamanho', 'Java preench./contorno (px)', 'Web antes', 'Web depois', 'Centróide y do preench. Java / antes / depois'],
-  m.colorProfiles.filter(c => c.name !== 'history-clear-label' && (c.name === 'summary-ribbon-title' ? c.state === 'tasks-notes-max' : ['tasks-notes-max', 'observers-notes-max', 'history-notes-max'].includes(c.state)))
-    .map(c => [c.name, `${c.state} ${c.viewport}`, `${c.java.fill.pixels}/${c.java.outline.pixels}`, `${c.before.fill.pixels}/${c.before.outline.pixels}`, `${c.web.fill.pixels}/${c.web.outline.pixels}`, `${n(c.java.fill.centroidY, 1)} / ${n(c.before.fill.centroidY, 1)} / ${n(c.web.fill.centroidY, 1)}`]))
+  [...inkOf('nav-list'), ...inkOf('nav-observers'), ...inkOf('nav-history')].filter(Boolean))
 const crops = m.crops.filter(c => c.startsWith('diag-')), worst = m.crops.filter(c => c.startsWith('worst-'))
 const cropGroup = (prefixes) => crops.filter(c => prefixes.some(p => c.startsWith(`diag-${p}-`))).map(c => `- [${c}](${c})`).join('\n')
-
-// Item 2: baseline fracionária
-const be = baselineExperiment
-const baselineInkTable = be ? table(['Tamanho', 'Borda', 'Atual: média', 'p95', 'máx.', 'Com inclinação: média', 'p95', 'máx.'],
-  Object.entries(be.sizes).flatMap(([v, s]) => Object.entries(s.ink).map(([f, x]) => [v, f, n(x.base.mean, 3), x.base.p95, x.base.max, n(x.experimento.mean, 3), x.experimento.p95, x.experimento.max]))) : '_experimento não registrado_'
-const baselineRegionTable = be ? table(['Tamanho', 'Erro médio das regiões de texto: atual', 'com inclinação', 'Regiões melhores (>0,5)', 'Regiões piores (>0,5)'],
-  Object.entries(be.sizes).map(([v, s]) => [v, n(s.textRegionsMean.base, 3), n(s.textRegionsMean.experimento, 3), s.better, s.worse.length])) : ''
-const worseGroups = be ? (() => {
-  const g = new Map()
-  for (const [v, s] of Object.entries(be.sizes)) for (const w of s.worse) { const k = `${w.name} ${v}`; g.set(k, [...(g.get(k) ?? []), w]) }
-  return table(['Região', 'Ocorrências', 'Atual → com inclinação'], [...g.entries()].map(([k, list]) => [k, list.length, `${n(list[0].base)} → ${n(list[0].experimento)}`]))
-})() : ''
-const probeTable = be ? table(['Transformação', 'Amplitude do erro de posição vertical (px)'], Object.entries(be.canvasProbe.amplitudePx).map(([k, v]) => [k, n(v, 3)])) : ''
 
 // Item 5: bordas, piso, ranking, distribuições, totais
 const inkSummaryTable = (key) => table(['Limite', 'Antes média', 'Antes p95', 'Antes máx.', 'Depois média', 'Depois p95', 'Depois máx.'],
@@ -103,125 +79,149 @@ const distTable = table(['Tamanho', 'Tipo', 'Regiões', 'Mín. antes → depois'
   Object.entries(m.distributions).map(([k, d]) => { const [v, c] = k.split(':'); return [v, c, d.after.count, `${n(d.before.min, 3)} → ${n(d.after.min, 3)}`, `${n(d.before.median, 3)} → ${n(d.after.median, 3)}`, `${n(d.before.p95, 3)} → ${n(d.after.p95, 3)}`, `${n(d.before.max, 3)} → ${n(d.after.max, 3)}`] }))
 const inkFullTable = table(['Estado/tamanho', 'Texto', 'Java L/R/T/B', 'Web antes L/R/T/B', 'Web depois L/R/T/B', 'Erro antes L/R/T/B', 'Erro depois L/R/T/B', 'Altura Java/antes/depois'],
   inkRows.map(r => [`${r.state} ${r.viewport}`, r.region, box(r.java), box(r.before), box(r.web), err(r.errorBefore), err(r.errorAfter), `${r.java.height ?? '—'}/${r.before.height ?? '—'}/${r.web.height ?? '—'}`]))
-const visualTable = table(['Escala S', 'Textos', 'Centro visual medido em S: erro médio', 'p95', 'máx.', 'Medido em S=1: erro médio', 'p95', 'máx.'],
-  Object.entries(m.widthSummary).filter(([, s]) => s.visualCenterDevice).map(([k, s]) => [k, s.visualCenterDevice.count, n(s.visualCenterDevice.mean, 3), n(s.visualCenterDevice.p95, 3), n(s.visualCenterDevice.max, 3), n(s.visualCenterLogical.mean, 3), n(s.visualCenterLogical.p95, 3), n(s.visualCenterLogical.max, 3)]))
+const visualTable = table(['Escala S', 'Textos', 'x visual: regra anterior (actualBoundingBox)', 'regra atual (tinta 1000 px, 26.6)', 'Largura visual: anterior', 'atual', 'Centro visual: anterior', 'atual'],
+  Object.entries(m.widthSummary).filter(([, s]) => s.visualXInk).map(([k, s]) => [k, s.visualXInk.count,
+    `${n(s.visualXBox.mean, 3)} (máx. ${n(s.visualXBox.max, 3)})`, `${n(s.visualXInk.mean, 3)} (máx. ${n(s.visualXInk.max, 3)})`,
+    `${n(s.visualWidthBox.mean, 3)} (p95 ${n(s.visualWidthBox.p95, 3)})`, `${n(s.visualWidthInk.mean, 3)} (p95 ${n(s.visualWidthInk.p95, 3)})`,
+    `${n(s.visualCenterBox.mean, 3)} (máx. ${n(s.visualCenterBox.max, 3)})`, `${n(s.visualCenterDevice.mean, 3)} (máx. ${n(s.visualCenterDevice.max, 3)})`]))
 const env = m.environment, burst = m.burstCheck
 
-const md = `# Medição visual da Etapa 4 — portes do Java, baseline e coalescência
+// Item 2: retângulo de destino dos ícones (MainScene.navButton + Surface.sprite), Java × web antes × web depois.
+// Tamanhos originais dos PNG (tiny-heart 55×46, tiny-star 48×45, tiny-book 74×49) e Layout.NAV_* do Java.
+const mock = (x0, y0, x1, y1) => ({ x: 12.8 + .8611 * x0, y: 43.1 + .8661 * y0, width: .8611 * (x1 - x0), height: .8661 * (y1 - y0) })
+const navSpecs = [['LIST', mock(137.75, 264.45, 326.25, 338.55), [55, 46], .235, .513, 1, 45 / 46], ['ALERTS', mock(132.7, 361.55, 331.3, 434.45), [48, 45], .192, .513, 47 / 48, 1],
+  ['RECORD', mock(126, 456, 338, 533), [74, 49], .28, .523, 1, 48 / 49]]
+const iconRows = []
+for (const S of [1, Math.min(1920 / 1397, 1080 / 742)]) for (const [label, r, [iw, ih], ws, hs, vw, vh] of navSpecs) {
+  const probeRow = m.textWidths.find(x => x.text === label && Math.abs(x.scale - S) < 1e-5 && !x.rotation)
+  const offX = S === 1 ? 0 : Math.round((1920 - 1397 * S) / 2), offY = S === 1 ? 0 : Math.round((1080 - 742 * S) / 2)
+  const k = Math.min(r.width * ws / iw, r.height * hs / ih), fw = iw * k, fh = ih * k, cx = r.x + r.width / 2, cy = r.y + r.height / 2
+  const dest = (vx, vwid) => { const gx = cx - (fw * vw + 10 + vwid + 5) / 2, y = cy - fh * vh / 2, x0 = offX + Math.round(gx * S), y0 = offY + Math.round(y * S)
+    return { gx, rect: `${x0},${y0} ${offX + Math.round((gx + fw) * S) - x0}×${offY + Math.round((y + fh) * S) - y0}` } }
+  const j = dest(probeRow.javaVisualX, probeRow.javaVisualWidth), before = dest(probeRow.boxVisualX, probeRow.boxVisualWidth), after = dest(probeRow.webVisualX, probeRow.webVisualWidth)
+  const v = S === 1 ? '1397x742' : '1920x1080'
+  const reg = m.regions.find(x => x.state === 'tasks-notes-max' && x.viewport === v && x.name === `nav-${label.toLowerCase()}-icon`)
+  iconRows.push([v, label, `${n(probeRow.javaVisualWidth, 4)} / ${n(probeRow.boxVisualWidth, 4)} / ${n(probeRow.webVisualWidth, 4)}`,
+    `${n(j.gx, 3)} / ${n(before.gx, 3)} / ${n(after.gx, 3)}`, j.rect, before.rect, after.rect, `${n(reg.beforeMeanChannelError)} → ${n(reg.meanChannelError)}`])
+}
+const iconTable = table(['Tamanho', 'Botão', 'Largura visual do texto Java / web antes / depois', 'groupX lógico Java / antes / depois', 'Destino Java (x,y w×h px)', 'Web antes', 'Web depois', 'Erro do ícone antes → depois'], iconRows)
 
-Medição somente informativa: nada reprova e nenhum limite visual foi definido. “Antes” é o estado do commit da Etapa 4
-(capturas e relatório preservados em [pre-ribbon-port/](pre-ribbon-port/measurement-report-before.md)); “depois” é o estado
+// Item 3: cobertura do branco e pixels de contorno puro nos rótulos (tasks-notes-max).
+const labelOutline = { 'nav-list-label': [0xb0, 0x2a, 0x60], 'nav-alerts-label': [0x6b, 0x2c, 0x91], 'nav-record-label': [0x8a, 0x3a, 0x10] }
+const labelRows = []
+for (const v of sizes) {
+  const key = `tasks-notes-max-${v}`
+  const imgs = { java: decodePng(await readFile(path.join(process.cwd(), `tests/references/java/stage4/${key}.png`))), before: decodePng(await readFile(path.join(dir, 'pre-pencil-nav', `${key}-web.png`))), after: decodePng(await readFile(path.join(dir, `${key}-web.png`))) }
+  for (const [name, oc] of Object.entries(labelOutline)) {
+    const r = m.regions.find(q => q.state === 'tasks-notes-max' && q.viewport === v && q.name === name)
+    const stat = img => { let outline = 0, white = 0
+      for (let y = r.rect.y; y < r.rect.y + r.rect.height; y++) for (let x = r.rect.x; x < r.rect.x + r.rect.width; x++) { const p = (y * img.width + x) * 4, c = [img.data[p], img.data[p + 1], img.data[p + 2]]
+        if (Math.hypot(c[0] - oc[0], c[1] - oc[1], c[2] - oc[2]) < 16) outline++
+        const tt = (c[1] - oc[1]) / (255 - oc[1]); if (tt > 0 && tt <= 1 && Math.abs((c[0] - oc[0]) / (255 - oc[0]) - tt) < .12) white += tt }
+      return { outline, white } }
+    const s = Object.fromEntries(Object.entries(imgs).map(([k, img]) => [k, stat(img)]))
+    labelRows.push([v, name, `${n(s.java.white, 1)} / ${n(s.before.white, 1)} / ${n(s.after.white, 1)}`, `${s.java.outline} / ${s.before.outline} / ${s.after.outline}`, `${n(r.beforeMeanChannelError)} → ${n(r.meanChannelError)}`])
+  }
+}
+const labelTable = table(['Tamanho', 'Rótulo', 'Cobertura branca Java / antes / depois (px)', 'Pixels de contorno puro Java / antes / depois', 'Erro médio/canal antes → depois'], labelRows)
+const textMean = (k) => meanOf(m.regions.filter(r => r.category === 'com texto'), k), plainMean = (k) => meanOf(m.regions.filter(r => r.category === 'sem texto'), k)
+const worse = m.regions.filter(r => r.meanChannelError > r.beforeMeanChannelError + 0.3)
+const composites = m.totals.map(t => `${t.state}-${t.viewport}`).map(k => `- [${k}](composites/${k}-java-web-diff.png)`).join('\n')
+
+const md = `# Medição visual da Etapa 4 — rodada 3: lápis, ícones e rótulos de navegação, compostos
+
+Medição somente informativa: nada reprova e nenhum limite visual foi definido. “Antes” é o estado do commit c5a6adb
+(capturas e relatório preservados em [pre-pencil-nav/](pre-pencil-nav/measurement-report-before.md)); “depois” é o estado
 atual. Ambos são medidos agora com o mesmo catálogo de regiões, as mesmas janelas e a mesma decodificação.
 
 - SO: ${env.os}; Chromium ${env.chromium}; sonda Java ${env.javaProbe} (JDK 17, sem alterar fontes Java)
 - DPR da comparação: 1; tamanhos 1397×742 (S=1) e 1920×1080 (S=${n(Math.min(1920 / 1397, 1080 / 742), 6)}); DPR 2: backing ${env.dpr2.backingWidth}×${env.dpr2.backingHeight}, CSS ${env.dpr2.cssWidth}×${env.dpr2.cssHeight}
 - PNG Java e Web lidos em Node, byte a byte, sem gerenciamento de cor. Erro médio/canal = média, por pixel, do maior |Δ| entre R, G e B.
 
-## Item 1 — portes com a geometria do Java
+## Resumo dos itens
 
 Erro médio/canal da região (média dos estados em que aparece), antes → depois:
 
 ${table(['Item', 'Elemento', 'Tamanho', 'Estados', 'Antes', 'Depois', 'Origem no Java'], portedRows)}
 
-Faixas de título: o Java traça o contorno de **uma única forma** com todos os glifos (\`TextPainter.draw\`). Com o branco α=200,
-traçar glifo a glifo somaria alfa onde os traços vizinhos se sobrepõem. A web agora traça o contorno opaco numa camada e a
-compõe uma única vez com α=200/255, e depois preenche todos os glifos.
+Regiões com texto: média ${n(textMean('beforeMeanChannelError'), 3)} → ${n(textMean('meanChannelError'), 3)}; sem texto: ${n(plainMean('beforeMeanChannelError'), 3)} → ${n(plainMean('meanChannelError'), 3)}.
+Regiões que pioraram mais de 0,3 nível: ${worse.length ? worse.map(r => `${r.state} ${r.viewport} ${r.name}`).join(', ') : 'nenhuma'}.
 
-${colorTable}
+## Item 1 — ProceduralArt.pencil
 
-${(() => { const ex = be?.examples?.find(x => x.name === 'summary-ribbon-title' && x.viewport === '1397x742'); const r = m.regions.find(x => x.state === 'tasks-notes-max' && x.viewport === '1397x742' && x.name === 'summary-ribbon-title'); const sh = m.bestShift.find(x => x.state === 'tasks-notes-max' && x.viewport === '1397x742' && x.name === 'summary-ribbon-title')
-  return `“Resumo” em 1397×742 ainda fica em ${n(r.meanChannelError)}: as bordas da tinta batem com o Java e nenhum deslocamento inteiro melhora (melhor dx,dy = ${sh.dx},${sh.dy}).
-O que sobra é subpixel: a baseline cai numa fração de pixel, que o Java preenche e o Canvas arredonda. Com a inclinação testada no
-item 2, essa região cairia para ${ex ? n(ex.experimento) : '—'}. (Os centróides acima incluem pixels do próprio sprite com cor parecida e servem só como indicação.)` })()}
+Porte literal do Java: caixa \`(x + 0,36h, centerY − 0,36h, 0,72h, 0,72h)\` do campo; translação ao centro, rotação de 40°,
+escala h/30; corpo \`fillRect(−4,5, −15, 9, 20)\` #F06FA0, reflexo \`(−4,5, −15, 3,2, 20)\` #FFB6D0, madeira (−4,5)(4,5)(0,14)
+#FBD9A8, grafite (−1,11)(1,11)(0,14) #8E2A5C, topo \`(−4,5, −15, 9, 4)\` #FF9CBB, e o traço #8E2A5C de 1,7 com ponta e junção
+redondas no contorno e na linha da madeira. Recortes: ${cropGroup(['campo-texto']).replaceAll('\n', ' ')}
 
-Caixas de tinta dos textos portados:
+## Item 2 — ícones de navegação: retângulo de destino
 
-${portedInkTable}
+O cálculo do retângulo é o mesmo nos dois lados (\`fitInside\` no guia do ícone; grupo ícone + 10 + largura visual + 5 centrado
+no botão; \`Surface.sprite\` arredonda x, y, maxX e maxY em pixels do dispositivo). A diferença estava na **largura visual do texto**
+usada para centralizar o grupo:
 
-\`TextPainter.visualBounds\` (usado pelo centro visual e pelos botões de navegação) passou a medir os limites com a fonte em
-tamanho×S, como o FontRenderContext escalado do Java. Validação contra os limites visuais da sonda Java:
+- \`actualBoundingBox*\` do Chromium no Windows é a caixa dos **pontos de controle** do contorno, mais larga que o contorno nas
+  curvas (L e R ~0,33 px mais à esquerda, D/T mais à direita a 27,9 px). O Java usa \`GlyphVector.getVisualBounds\`, que é o
+  contorno justo, em 26.6 (múltiplos de 1/64 px de dispositivo), com o tamanho em dispositivo truncado para 26.6
+  (\`FloatToF26Dot6\` no \`freetypeScaler.c\` do JDK).
+- Com a largura maior, \`groupX\` andava ~0,2 px para a esquerda e o arredondamento de \`Surface.sprite\` caía 1 px antes
+  (coração em 1397: 157,503 → 158 no Java, 157,31 → 157 na web). Na rodada anterior a causa foi atribuída ao filtro de
+  redimensionamento; a estrela da barra, também redimensionada, tinha erro 3,3, e com o destino certo os ícones caem para 2,9–4,3.
+
+Correção em \`text-painter.ts\`: os limites de cada glifo vêm da **tinta rasterizada em 1000 px**, com a borda estimada em
+subpixel pela cobertura do pixel extremo, escalada pelo tamanho em dispositivo truncado em 26.6 e quantizada em 1/64 px de
+dispositivo. Validação contra a sonda Java (erro absoluto em px lógicos):
 
 ${visualTable}
 
-Recortes 3× (ordem **Java | Web | diff**):
+(As larguras que ainda divergem mais de 2/64 vêm das posições dos glifos — avanço acumulado em textos longos e o ✓ do Java
+desenhado como ✔ —, não dos limites; o x visual e o centro visual batem com o Java em todas as escalas.)
 
-- Faixas de título:
-${cropGroup(['ribbon']).replaceAll('- [', '  - [')}
-- Barra de progresso e brilho:
-${cropGroup(['barra-progresso', 'brilho-concluidas']).replaceAll('- [', '  - [')}
-- Campo de texto:
-${cropGroup(['campo-texto']).replaceAll('- [', '  - [')}
-- Bilhetes, risco, rótulo da página e pílula:
-${cropGroup(['bilhetes', 'risco-tarefa', 'rotulo-pagina', 'pilula-horario']).replaceAll('- [', '  - [')}
+${iconTable}
 
-## Item 2 — baseline fracionária por transform sem alinhamento a pixel
+## Item 3 — rótulos de navegação: espessura, cor, alfa e ordem do contorno
 
-${be ? `Sonda no Chromium (${be.canvasProbe.description}):
+Comparado com \`TextPainter.draw\` do Java: traço de 5 px lógicos com \`CAP_ROUND\`/\`JOIN_ROUND\`, cores \`OUTLINE_LIST\`
+#B02A60, \`OUTLINE_ALERTS\` #6B2C91 e \`OUTLINE_RECORD\` #8A3A10 opacas, preenchimento branco, contorno de todos os glifos antes de
+qualquer preenchimento. **A web já tinha esses parâmetros.** A diferença estava no rasterizador: o Java preenche e traça a forma
+do texto com o Marlin (\`g.fill\`/\`g.draw\`, antialias ligado, \`STROKE_PURE\`), que dá cobertura geométrica linear; a web usava
+\`fillText\`/\`strokeText\`, cuja máscara de glifo (gama e contraste do DirectWrite) cobre ~13% mais área no preenchimento e ~4,5%
+no traço, e cuja baseline é arredondada para pixel inteiro. O Java não usa \`drawString\` em nenhum lugar, então isso vale para
+todo texto.
 
-${probeTable}
+Correção: \`draw\` desenha contorno e preenchimento numa camada ${'16×'} alinhada à grade de pixels do dispositivo, reduz por médias
+2×2 exatas e compõe cada camada uma vez (contorno com o alfa da cor, depois preenchimento), como o Java compõe a cobertura.
+A baseline passa a valer em 1/16 px. A camada pronta fica em cache (texto, fonte, cores, parte linear da transformação e fração
+subpixel da origem), então a repintura só compõe imagens: medido no app, repintura ~17 ms (antes ~22–35 ms); a primeira
+pintura de um tamanho novo leva algumas centenas de ms.
 
-${be.canvasProbe.conclusao}
+${labelTable}
 
-Experimento no app inteiro (temporário e revertido; registro em [experiment-fractional-baseline.json](experiment-fractional-baseline.json)):
-${be.method}
+Caixas de tinta dos rótulos:
 
-${baselineInkTable}
+${portedInkTable}
 
-${baselineRegionTable}
+Recortes 3× (Java | Web | diff): ${cropGroup(['nav-list', 'nav-alerts', 'nav-record']).replaceAll('\n', ' ')}
 
-Regiões que pioram mais de 0,5 nível:
+## Item 4 — compostos em tamanho real (Java | Web | diff)
 
-${worseGroups}
+Cada arquivo tem o quadro Java, o quadro Web e o diff (|Δ| × 4 por canal) lado a lado, em tamanho real, separados por 6 px brancos:
 
-**Não adotado.** O erro vertical cai (topo médio de 0,17 para 0,02 px em 1920), e o erro total por quadro cai cerca de 0,2–0,3.
-Mas há efeito colateral: a inclinação troca a rasterização do glifo mesmo quando a baseline já é inteira. Em 1397 (S=1),
-os três rótulos de navegação, o placeholder e “concluídas” pioram até ${n(Math.max(...Object.values(be.sizes).flatMap(s => s.worse.map(w => w.experimento - w.base))), 1).replace(".", ",")} nível.
-Fica documentado como **piso**: o Canvas do Chromium arredonda a baseline de \`fillText\` para pixel inteiro em transformações
-alinhadas aos eixos, enquanto o Java preenche o contorno na baseline fracionária. Isso deixa até 1 px de desvio vertical.` : '_experimento não registrado_'}
+${composites}
 
-## Item 3 — coalescência das pinturas
-
-\`src/ui/paint-coalescer.ts\`: no máximo uma pintura em andamento; pedidos feitos durante ela substituem uns aos outros e só o
-último roda quando ela termina (os intermediários são descartados). \`App.tsx\` usa o coalescedor e só marca \`ready\` quando
-não há pedido pendente. Testes Vitest (\`paint-coalescer.test.ts\`): rajada de 20 pedidos durante uma pintura → só a primeira e
-a vigésima rodam; cinco rajadas de 7 → nunca há duas pinturas simultâneas e a última sempre é a mais recente; falha não trava a fila.
-
-No app real (Chromium): ${burst.requests} eventos de resize em ${burst.frames} quadros seguidos → ${burst.paints} pinturas (o
-\`requestAnimationFrame\` já junta os pedidos do mesmo quadro); o quadro final de ${burst.state} é **${burst.differentBytes === 0 ? 'idêntico byte a byte' : `diferente em ${burst.differentBytes} bytes`}** à captura limpa.
-
-## Item 4 — lint
-
-\`.oxlintrc.json\` ganhou \`ignorePatterns: ["tests/visual/reports/etapa4/pre-device-advance/**"]\`; a pasta continua no lugar.
-
-## Item 5 — relatório
-
-### Caixas de tinta com topo, base e altura (312 combinações)
+## Caixas de tinta (312 combinações)
 
 Janela: o retângulo Java do próprio texto (+3 px lógicos), sem pixels de outros textos; cor do texto com tolerância de 60.
 
-Todas as 312:
-
 ${inkSummaryTable('all')}
-
-1397×742:
-
-${inkSummaryTable('1397x742')}
-
-1920×1080:
-
-${inkSummaryTable('1920x1080')}
 
 ${table(['Tamanho', 'Textos', 'Horizontal ≤1 px antes', 'depois', 'Vertical ≤1 px antes', 'depois', 'As quatro bordas ≤1 px antes', 'depois'], within1)}
 
-### Textos que ainda passam de 1 px em alguma das quatro bordas
+Textos que ainda passam de 1 px em alguma borda:
 
 ${over1}
 
-### Piso inerente: diferença de exatamente 1 nível
-
-Pixels cujo maior |Δ| por canal é 1, por quadro. A causa medida na moldura (sprite sem escala sobre a mesa) é a composição de
-pixels semitransparentes: o Java usa TYPE_INT_ARGB_PRE com round(c·α/255) + mesa·(255−α)/255; o Skia arredonda ÷255 de
-outro modo. Os degradês dos painéis e as bordas antialiasadas também dão Δ = 1.
+## Piso: diferença de exatamente 1 nível
 
 ${floorTable}
 
@@ -229,19 +229,23 @@ Moldura (\`frame-top-strip\`, tasks-six 1397×742):
 
 ${spriteTable}
 
-### 25 regiões piores por erro médio/canal (depois)
+## 25 regiões piores por erro médio/canal (depois)
 
 ${rankingTable}
 
-### Distribuições (regiões sem sobreposição)
+## Distribuições (regiões sem sobreposição)
 
 ${distTable}
 
-### Total por quadro
+## Total por quadro
 
 ${totalsTable}
 
-### Dez recortes piores (Java | Web | diff, 3×)
+## Coalescência (sem mudança nesta rodada)
+
+${burst.requests} eventos de resize em ${burst.frames} quadros → ${burst.paints} pinturas; quadro final ${burst.differentBytes === 0 ? 'idêntico byte a byte' : `diferente em ${burst.differentBytes} bytes`} à captura limpa.
+
+## Dez recortes piores (Java | Web | diff, 3×)
 
 ${worst.map(c => `- [${c}](${c})`).join('\n')}
 
@@ -251,12 +255,18 @@ ${inkFullTable}
 
 </details>
 
-## Divergências que restam (fora desta lista)
+## Divergências observadas nos compostos (fora desta rodada)
 
-- \`ProceduralArt.pencil\` no campo de texto: a web desenha um traço simples (\`input-pencil\`, pior região do ranking).
-- Ícones e rótulos dos botões de navegação: o erro restante está no redimensionamento dos sprites (bicúbico do Java × filtro do
-  Canvas) e na rasterização do texto (ver recortes \`worst-*\`).
-- Baseline inteira no Canvas × fracionária no Java (item 2).
+- Setas ‹ › ao lado da pílula de página “1/1” aparecem no Java e não na web.
+- Borda tracejada das linhas “espaço livre” e moldura tracejada do painel Resumo com diferenças visíveis no diff.
+- Sprites redimensionados (ícones, moldura) mantêm a diferença do filtro de escala (bicúbico do Java × Canvas).
+
+## Refinamento futuro (não feito nesta rodada)
+
+- Experimento da baseline fracionária por inclinação ([registro](experiment-fractional-baseline.json)); a cobertura geométrica
+  desta rodada já põe a baseline em 1/16 px, o experimento pode ser reavaliado sobre ela.
+- Guarda de regressão por região.
+- Medição adicional.
 
 Dados completos: [measurements.json](measurements.json).
 `

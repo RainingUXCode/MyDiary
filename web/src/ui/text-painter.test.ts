@@ -184,14 +184,18 @@ describe('contorno semitransparente (MainScene.ribbon: branco α=200)', () => {
   })
 })
 
-describe('limites visuais no espaço do dispositivo', () => {
-  it('mede com a fonte em tamanho×S e devolve os limites divididos por S', () => {
-    // O contexto falso devolve ascent 8 e descent 2 em qualquer tamanho: em S=2 viram 4 e 1 lógicos.
-    const ctx = fakeContext({ A: 2.4 }, 2)
-    const bounds = visualBounds(ctx, 'A', '10px test')
-    expect(bounds?.y).toBeCloseTo(-4, 12)
-    expect(bounds?.height).toBeCloseTo(5, 12)
-    expect(ctx.fonts).toContain('20px test')
-    expect(ctx.font).toBe('10px test')
+describe('limites visuais (GlyphVector.getVisualBounds)', () => {
+  it('escala os limites medidos em 1000 px e posiciona os glifos pelos avanços arredondados em S', () => {
+    // Contexto falso: contorno = avanço linear; ascent 8 e descent 2 em qualquer tamanho.
+    const ctx = fakeContext({ A: 2.4, B: 2.6 }, 2)
+    const bounds = visualBounds(ctx, 'AB', '10px bounds')
+    expect(ctx.fonts).toContain('1000px bounds')
+    // A em x=0 (direita 2,4); B em x = round(2,4·2)/2 = 2,5 (direita 2,5 + 2,6). Bordas em 1/64 px de
+    // dispositivo (S=2 → passo 1/128): 2,6 → 333/128; ascent 0,08 → 10/128; descent 0,02 → 3/128.
+    expect(bounds?.x).toBeCloseTo(0, 12)
+    expect(bounds?.width).toBeCloseTo(2.5 + 333 / 128, 12)
+    expect(bounds?.y).toBeCloseTo(-10 / 128, 12)
+    expect(bounds?.height).toBeCloseTo(13 / 128, 12)
+    expect(ctx.font).toBe('10px bounds')
   })
 })

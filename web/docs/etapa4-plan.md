@@ -96,6 +96,25 @@ Os testes não cobrirão interação, áudio, animação nem persistência nesta
 - O pedido menciona nove partes, mas o Java de referência contém um `SliceRenderer` 3-slice e quatro `SliceSpec`; a comparação segue o código Java real.
 - A referência nova deve construir notes e conquistas com tipos Java reais para não criar um estado impossível ou alterar produção.
 
+## Estado (rodada 3, aguardando avaliação visual)
+
+Relatório: [measurement-report.md](../tests/visual/reports/etapa4/measurement-report.md); “antes” = commit c5a6adb ([pre-pencil-nav/](../tests/visual/reports/etapa4/pre-pencil-nav/)).
+
+- Feito: tela estática em canvas nas doze combinações estado/tamanho; ribbon, estrela, brilho, centro visual, risco, rótulo
+  de página e pílula portados do Java; coalescência das pinturas; lápis `ProceduralArt.pencil` portado.
+- Ícones de navegação: causa do deslocamento de 1 px foi a largura visual do texto (caixa dos pontos de controle do
+  Chromium × contorno justo do Java em 26.6), que mudava o `groupX` e o arredondamento do sprite. Limites visuais agora
+  vêm da tinta rasterizada em 1000 px, no tamanho de dispositivo truncado em 26.6; os retângulos de destino coincidem com o Java.
+- Rótulos de navegação: parâmetros do contorno já eram os do Java; a diferença era o rasterizador. Todo texto passa a ser
+  desenhado com cobertura geométrica (camada 16×, reduzida por médias 2×2, em cache), como o Marlin do Java.
+- Compostos Java | Web | diff em tamanho real dos doze quadros em `tests/visual/reports/etapa4/composites/`.
+- Divergências vistas nos compostos e não tratadas: setas ‹ › da pílula de página, tracejados de “espaço livre” e do painel Resumo,
+  filtro de escala dos sprites.
+
+Rodar a versão web localmente (na pasta `web/`): `npm install` e `npm run dev`, depois abrir o endereço indicado pelo Vite
+(estados fixos com `?state=<id>`, por exemplo `?state=tasks-notes-max`). Medição: `node tests/visual/measure-visual.mjs`
+e `node tests/visual/report-visual.mjs`.
+
 ## Pendências
 
 ### Obrigatório
@@ -112,6 +131,9 @@ Os testes não cobrirão interação, áudio, animação nem persistência nesta
 
 ### Refinamento futuro
 
+- Experimento da baseline fracionária (registrado em `experiment-fractional-baseline.json`, não adotado); reavaliar sobre a cobertura geométrica.
+- Guarda de regressão por região.
+- Medição adicional.
 - Cache/relatório visual incremental para acelerar iterações sem alterar resultados de comparação.
 - Expandir estados fixos para combinações adicionais de conteúdo após a tela estática inicial ser aceita.
 - Avaliar diferenças entre navegadores além do Chromium, sem substituir a medição de referência aprovada.

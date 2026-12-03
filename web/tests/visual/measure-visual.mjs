@@ -17,8 +17,8 @@ const sizes = [{ width: 1397, height: 742 }, { width: 1920, height: 1080 }]
 const baseReportDir = path.join(root, 'tests/visual/reports/etapa4')
 // VISUAL_OUT permite medir um experimento sem sobrescrever o relatório.
 const reportDir = process.env.VISUAL_OUT ? path.resolve(process.env.VISUAL_OUT) : baseReportDir
-// "Antes" desta rodada: capturas do commit da Etapa 4, guardadas em pre-ribbon-port/.
-const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-ribbon-port')
+// "Antes" desta rodada: capturas do commit c5a6adb, guardadas em pre-pencil-nav/.
+const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-pencil-nav')
 const referenceDir = path.join(root, 'tests/references/java/stage4')
 const assetsDir = path.join(root, 'public/assets')
 const probe = JSON.parse(await readFile(path.join(root, 'tests/fixtures/java/text-metrics.json'), 'utf8'))
@@ -196,7 +196,11 @@ try {
         const index = regions.findIndex(r => r.name === name)
         if (index >= 0) colorRows.push({ state: id, viewport, name, java: colorProfile(java.data, owner, index, regions[index].rect, w, colors), web: colorProfile(web.data, owner, index, regions[index].rect, w, colors), before: colorProfile(before.data, owner, index, regions[index].rect, w, colors) })
       }
-      await writeFile(path.join(reportDir, `${key}-diff.png`), encodePng(w, h, diffImage(java.data, web.data, w, h)))
+      const diff = diffImage(java.data, web.data, w, h)
+      await writeFile(path.join(reportDir, `${key}-diff.png`), encodePng(w, h, diff))
+      // Quadro inteiro em tamanho real: Java | Web | diff (|Δ| × 4 por canal), separados por 6 px brancos.
+      await mkdir(path.join(reportDir, 'composites'), { recursive: true })
+      await writeFile(path.join(reportDir, 'composites', `${key}-java-web-diff.png`), triptych([java.data, web.data, diff], w, { x: 0, y: 0, width: w, height: h }, 1))
       captures.get(key).regions = regions
     }
   }
@@ -237,6 +241,25 @@ try {
     await document.fonts.ready
     const c = document.createElement('canvas').getContext('2d'); c.fontKerning = 'none'
     const adv = (glyph, size) => { c.font = `700 ${size}px "Cloud Soft Bold"`; return c.measureText(glyph).width }
+    // Mesmo método de text-painter.ts (inkExtents): glifo em 1000 px, borda pela cobertura do pixel extremo.
+    const inkCache = new Map()
+    const inkOf = (glyph, m) => {
+      if (inkCache.has(glyph)) return inkCache.get(glyph)
+      const pad = 4, ox = pad + Math.ceil(m.left), oy = pad + Math.ceil(m.ascent)
+      const w = ox + Math.ceil(m.right) + pad, h = oy + Math.ceil(m.descent) + pad
+      let result = { left: 0, right: 0, ascent: 0, descent: 0 }
+      if (w > 2 * pad && h > 2 * pad) {
+        const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })
+        g.font = '700 1000px "Cloud Soft Bold"'; g.fillStyle = '#000'; g.fillText(glyph, ox, oy)
+        const a = g.getImageData(0, 0, w, h).data, cols = new Uint8Array(w), rows = new Uint8Array(h)
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = a[(y * w + x) * 4 + 3]; if (v > cols[x]) cols[x] = v; if (v > rows[y]) rows[y] = v }
+        const first = v => v.findIndex(q => q > 0), last = v => v.length - 1 - [...v].reverse().findIndex(q => q > 0)
+        const x0 = first(cols), y0 = first(rows)
+        if (x0 >= 0) { const x1 = last(cols), y1 = last(rows)
+          result = { left: ox - (x0 + 1 - cols[x0] / 255), right: x1 + cols[x1] / 255 - ox, ascent: oy - (y0 + 1 - rows[y0] / 255), descent: y1 + rows[y1] / 255 - oy } }
+      }
+      inkCache.set(glyph, result); return result
+    }
     return strings.map(s => {
       const glyphs = [...s.text.replaceAll('✓', '✔')]
       const device = glyphs.reduce((sum, glyph) => sum + Math.round(adv(glyph, s.size * s.scale)) / s.scale, 0)
@@ -244,9 +267,22 @@ try {
       const center = (k) => { c.font = `700 ${s.size * k}px "Cloud Soft Bold"`; let top = Infinity, bottom = -Infinity
         for (const glyph of glyphs) { const m = c.measureText(glyph); if (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) { top = Math.min(top, -m.actualBoundingBoxAscent / k); bottom = Math.max(bottom, m.actualBoundingBoxDescent / k) } }
         return Number.isFinite(top) ? (top + bottom) / 2 : null }
+      // Limites visuais completos (glifos nas posições do avanço em S), por glifo em 1000 px:
+      // 'box' = actualBoundingBox* (regra anterior); 'ink' = tinta rasterizada com borda em subpixel, em 1/64 px de dispositivo (regra atual).
+      const bounds = (extents, quantize) => { const q = v => quantize ? Math.round(v * s.scale * 64) / (64 * s.scale) : v; let x = 0, l = Infinity, r = -Infinity, t = Infinity, b = -Infinity
+        for (const glyph of glyphs) { const e = extents(glyph), k = (quantize ? Math.floor(s.size * s.scale * 64) / (64 * s.scale) : s.size) / 1000
+          if (e.right + e.left > 0) { l = Math.min(l, x - q(e.left * k)); r = Math.max(r, x + q(e.right * k)) }
+          if (e.ascent + e.descent > 0) { t = Math.min(t, -q(e.ascent * k)); b = Math.max(b, q(e.descent * k)) }
+          x += Math.round(adv(glyph, s.size * s.scale)) / s.scale }
+        return Number.isFinite(l) && Number.isFinite(t) ? { x: l, width: r - l, center: (t + b) / 2 } : null }
+      const box = glyph => { c.font = '700 1000px "Cloud Soft Bold"'; const m = c.measureText(glyph); return { left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent } }
+      const ink = glyph => inkOf(glyph, box(glyph))
       const javaVisualCenter = s.visual && s.visual.height > 0 ? s.visual.y + s.visual.height / 2 : null
+      const inkBounds = bounds(ink, true), boxBounds = bounds(box, false)
       return { text: s.text, size: s.size, scale: s.scale, rotation: s.rotation, java: s.stringBoundsWidth, webDeviceRule: device, webLogicalRule: logical,
-        javaVisualCenter, webVisualCenterDevice: center(s.scale), webVisualCenterLogical: center(1) }
+        javaVisualCenter, webVisualCenterDevice: inkBounds?.center ?? null, webVisualCenterBox: boxBounds?.center ?? null, webVisualCenterLogical: center(1),
+        javaVisualX: s.visual?.width > 0 ? s.visual.x : null, javaVisualWidth: s.visual?.width > 0 ? s.visual.width : null,
+        webVisualX: inkBounds?.x ?? null, webVisualWidth: inkBounds?.width ?? null, boxVisualX: boxBounds?.x ?? null, boxVisualWidth: boxBounds?.width ?? null }
     })
   }, probe.strings)
 
@@ -323,6 +359,8 @@ try {
     ['campo-texto', 'tasks-notes-max', ['input-field-sprite', 'input-placeholder', 'input-pencil']],
     ['bilhetes', 'tasks-notes-max', ['note-1-text', 'note-2-text', 'note-3-text']], ['risco-tarefa', 'tasks-notes-max', ['task-1-title']],
     ['rotulo-pagina', 'tasks-notes-max', ['task-page-label']], ['pilula-horario', 'history-notes-max', ['history-1-pill', 'history-1-time']],
+    ['nav-list', 'tasks-notes-max', ['nav-list-button', 'nav-list-icon', 'nav-list-label']], ['nav-alerts', 'tasks-notes-max', ['nav-alerts-button', 'nav-alerts-icon', 'nav-alerts-label']],
+    ['nav-record', 'tasks-notes-max', ['nav-record-button', 'nav-record-icon', 'nav-record-label']],
   ]
   for (const [label, state, names] of diagnostics) for (const size of sizes) await cropOf(`diag-${label}-${state}-${size.width}x${size.height}-3x.png`, state, `${size.width}x${size.height}`, names)
   const ranking = [...regionRows].sort((a, b) => b.meanChannelError - a.meanChannelError)
@@ -344,7 +382,12 @@ try {
     if (!rows.length) continue
     widthSummary[`${scale.toFixed(6)}${rotated ? ' girado' : ''}`] = { count: rows.length, deviceRule: stats(rows.map(r => Math.abs(r.webDeviceRule - r.java))), logicalRule: stats(rows.map(r => Math.abs(r.webLogicalRule - r.java))), exactDeviceRule: rows.filter(r => Math.abs(r.webDeviceRule - r.java) < 1e-3).length,
       visualCenterDevice: stats(rows.filter(r => r.javaVisualCenter !== null).map(r => Math.abs(r.webVisualCenterDevice - r.javaVisualCenter))),
-      visualCenterLogical: stats(rows.filter(r => r.javaVisualCenter !== null).map(r => Math.abs(r.webVisualCenterLogical - r.javaVisualCenter))) }
+      visualCenterLogical: stats(rows.filter(r => r.javaVisualCenter !== null).map(r => Math.abs(r.webVisualCenterLogical - r.javaVisualCenter))),
+      visualCenterBox: stats(rows.filter(r => r.javaVisualCenter !== null).map(r => Math.abs(r.webVisualCenterBox - r.javaVisualCenter))),
+      visualXInk: stats(rows.filter(r => r.javaVisualX !== null).map(r => Math.abs(r.webVisualX - r.javaVisualX))),
+      visualXBox: stats(rows.filter(r => r.javaVisualX !== null).map(r => Math.abs(r.boxVisualX - r.javaVisualX))),
+      visualWidthInk: stats(rows.filter(r => r.javaVisualWidth !== null).map(r => Math.abs(r.webVisualWidth - r.javaVisualWidth))),
+      visualWidthBox: stats(rows.filter(r => r.javaVisualWidth !== null).map(r => Math.abs(r.boxVisualWidth - r.javaVisualWidth))) }
   }
   const duplicates = (() => {
     const groups = new Map()

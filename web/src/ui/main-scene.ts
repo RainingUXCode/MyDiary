@@ -52,6 +52,24 @@ const sparkle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: 
 const sparkleCluster = (ctx: CanvasRenderingContext2D, cx: number, cy: number): void => {
   sparkle(ctx, cx, cy, 13, '#ffd64d'); sparkle(ctx, cx + 12, cy - 12, 7, '#ffe48a')
 }
+/** ProceduralArt.pencil: corpo, faixa clara, ponta, grafite, borracha e contorno, girado 40°. */
+const pencil = (ctx: CanvasRenderingContext2D, box: Rect): void => {
+  const k = box.height / 30
+  ctx.save()
+  ctx.translate(box.x + box.width / 2, box.y + box.height / 2); ctx.rotate(40 * Math.PI / 180); ctx.scale(k, k)
+  const poly = (points: readonly (readonly [number, number])[], color: string) => {
+    ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = color; ctx.fill()
+  }
+  ctx.fillStyle = '#f06fa0'; ctx.fillRect(-4.5, -15, 9, 20)
+  ctx.fillStyle = '#ffb6d0'; ctx.fillRect(-4.5, -15, 3.2, 20)
+  poly([[-4, 5], [4, 5], [0, 14]], '#fbd9a8')
+  poly([[-1, 11], [1, 11], [0, 14]], '#8e2a5c')
+  ctx.fillStyle = '#ff9cbb'; ctx.fillRect(-4.5, -15, 9, 4)
+  ctx.strokeStyle = '#8e2a5c'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(-4.5, 5); ctx.lineTo(-4.5, -15); ctx.lineTo(4.5, -15); ctx.lineTo(4.5, 5); ctx.lineTo(0, 14); ctx.closePath(); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(4, 5); ctx.stroke()
+  ctx.restore()
+}
 /** Contorno do título das faixas em MainScene.ribbon: branco com alfa 200. */
 const RIBBON_OUTLINE = `rgba(255,255,255,${200 / 255})`
 const noteShadowCache = new Map<string, HTMLCanvasElement | OffscreenCanvas>()
@@ -139,8 +157,7 @@ export class MainScene {
     await s.sprite('field', Layout.textField, SliceSpecs.field)
     const field = Layout.textField, h = field.height
     // A superfície do campo é estática; foco, edição, cursor e texto digitado pertencem à etapa de interação.
-    ctx.save(); ctx.strokeStyle = '#a75a80'; ctx.lineWidth = 3; ctx.lineCap = 'round'
-    ctx.beginPath(); ctx.moveTo(field.x + 29, field.y + h * .7); ctx.lineTo(field.x + 48, field.y + h * .32); ctx.stroke(); ctx.restore()
+    pencil(ctx, { x: field.x + h * .36, y: field.y + h / 2 - h * .36, width: h * .72, height: h * .72 })
     // MainScene.textField: x = r.x + 1,25h; largura até r.maxX − 0,7h; baseline pelo centro visual do texto.
     const hint = model.feedback.placeholder || 'Escreva uma nova tarefa...', hintX = field.x + h * 1.25
     const hintFont = fit(ctx, hint, secondaryFont(25), field.x + field.width - h * .7 - hintX).font
