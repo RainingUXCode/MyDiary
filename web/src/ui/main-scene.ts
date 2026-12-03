@@ -1,16 +1,17 @@
+import { easeOutBack, easeOutCubic, progressAt, type EffectKind } from './anim/effect-layer'
 import type { AssetId } from './assets'
 import { displayFont, loadFonts, bodyFont, secondaryFont } from './fonts'
 import { Layout, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './layout'
 import { javaRoundRectPath } from './java-shapes'
 import type { Rect } from './layout'
-import type { ScreenModel } from './screen-model'
+import type { ScreenModel, TaskRowModel } from './screen-model'
 import { SpriteCache } from './sprite-cache'
 import { centerBaseline, centered, draw, ellipsize, fit, prepareTextContext, visualBounds, visualCenterBaseline, width } from './text-painter'
 import type { Tint } from './sprite-cache'
 import { checkRect, closeRect, grow, noteCloseVisualRect, taskTitleFit, taskTitleMax, toggleRect } from './scene-hit'
 import { drawFooter, drawPlaylist, type PlayerKit } from './player-scene'
 import { playerOf, playlistOpen } from './screen-model'
-import { marqueeOffset, marqueeStarted, restingView, type SceneView } from './scene-view'
+import { marqueeOffset, marqueeStarted, restingView, type EffectFrame, type SceneView } from './scene-view'
 import { canAddNote } from './widget/focus-ring'
 import { action, NEW_NOTE_ID, sameAction, type ButtonId, type UiAction } from './widget/ui-action'
 import { SliceSpecs } from './slice-spec'
@@ -27,7 +28,7 @@ const fitInside = (image: HTMLImageElement, box: Rect): Rect => {
   const width = image.naturalWidth * k, height = image.naturalHeight * k
   return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height }
 }
-const scaled = (r: Rect, k: number): Rect => ({ x: r.x + (r.width * (1 - k)) / 2, y: r.y + (r.height * (1 - k)) / 2, width: r.width * k, height: r.height * k })
+export const scaled = (r: Rect, k: number): Rect => ({ x: r.x + (r.width * (1 - k)) / 2, y: r.y + (r.height * (1 - k)) / 2, width: r.width * k, height: r.height * k })
 type CanvasPaint = string | CanvasGradient | CanvasPattern
 const rounded = (ctx: CanvasRenderingContext2D, r: Rect, radius: number, fill: CanvasPaint, stroke?: string, lineWidth = 1): void => {
   ctx.beginPath(); ctx.roundRect(r.x, r.y, r.width, r.height, radius); ctx.fillStyle = fill; ctx.fill()
@@ -49,12 +50,37 @@ const proceduralHeart = (ctx: CanvasRenderingContext2D, cx: number, cy: number, 
   ctx.closePath(); ctx.fillStyle = color; ctx.fill()
 }
 /** ProceduralArt.sparkle: losango de quatro curvas quadráticas. */
-const sparkle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, color: string): void => {
+export const sparkle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, color: string): void => {
   const k = radius * 0.22
   ctx.beginPath(); ctx.moveTo(cx, cy - radius)
   ctx.quadraticCurveTo(cx + k, cy - k, cx + radius, cy); ctx.quadraticCurveTo(cx + k, cy + k, cx, cy + radius)
   ctx.quadraticCurveTo(cx - k, cy + k, cx - radius, cy); ctx.quadraticCurveTo(cx - k, cy - k, cx, cy - radius)
   ctx.fillStyle = color; ctx.fill()
+}
+/** Cor com alfa inteiro, como o withAlpha do Java. */
+export const withAlpha = (rgb: string, alpha: number): string => `rgba(${rgb},${Math.round(255 * Math.max(0, Math.min(1, alpha))) / 255})`
+/** MainScene.quantize: escalas em passos de 0,04. */
+export const quantize = (k: number): number => Math.round(k / .04) * .04
+/** MainScene.medalBounce: "pulinho" do ícone enquanto uma medalha é comemorada (1 = normal). */
+export function medalBounce(effects: EffectFrame | undefined): number {
+  let k = 1
+  for (const effect of effects?.list ?? []) {
+    if (effect.kind !== 'MEDAL') continue
+    const p = progressAt(effect, effects!.now)
+    k = p < .3 ? .55 + .45 * easeOutBack(p / .3) : Math.max(k, 1)
+  }
+  return k
+}
+const ROW_EFFECTS: readonly EffectKind[] = ['TASK_CREATED', 'TASK_COMPLETED', 'TASK_DELETED']
+/** MainScene.completionBurst: brilho que atravessa a linha e faíscas saindo do checkbox. */
+const completionBurst = (ctx: CanvasRenderingContext2D, row: Rect, p: number): void => {
+  ctx.beginPath(); javaRoundRectPath(ctx, row, row.height); ctx.fillStyle = withAlpha('255,255,255', .5 * (1 - p)); ctx.fill()
+  const c = checkRect(row), ease = easeOutCubic(p)
+  for (let k = 0; k < 8; k++) {
+    const angle = k * Math.PI / 4 + .3, distance = c.width * .5 + 8 + 38 * ease
+    sparkle(ctx, c.x + c.width / 2 + Math.cos(angle) * distance, c.y + c.height / 2 + Math.sin(angle) * distance,
+      Math.max(1.5, 7 * (1 - p)), withAlpha(k % 2 === 0 ? '255,214,77' : '255,143,184', 1 - p))
+  }
 }
 /** ProceduralArt.sparkleCluster. */
 const sparkleCluster = (ctx: CanvasRenderingContext2D, cx: number, cy: number): void => {
@@ -191,6 +217,12 @@ function watches(model: ScreenModel, view: SceneView): Watch[] {
       ? view.marquee.elapsed : null
     result.push([`row${i}`, grow(Layout.row(i), 3), marquee])
   }
+  // Efeitos: chaves fixas, estado nulo em repouso (uma região que sumisse não seria refeita).
+  const effects = view.effects
+  const rowEffects = model.mode === 'TASKS' && !playlistOpen(model) && effects?.list.some(effect => ROW_EFFECTS.includes(effect.kind))
+  result.push(['rowEffects', SECTION.main, rowEffects ? effects!.now : null])
+  const bounce = quantize(medalBounce(effects))
+  result.push(['medalBounce', grow(Layout.achievementTile, 45), bounce === 1 ? null : bounce])
   return result.map(([key, rect, state]) => ({ key, rect, state: JSON.stringify(state) }))
 }
 
@@ -276,11 +308,10 @@ export class MainScene {
   private isFocused(target: UiAction): boolean { return sameAction(this.view.focus, target) }
 
   /** MainScene.item: item pequeno com hover (um pouco maior), pressionado (menor) e anel de foco. */
-  private async item(ctx: CanvasRenderingContext2D, s: Surface, asset: AssetId, r: Rect, target: UiAction): Promise<void> {
+  private async item(ctx: CanvasRenderingContext2D, s: Surface, asset: AssetId, r: Rect, target: UiAction, extra = 1): Promise<void> {
     const ui = this.view.interaction
-    const factor = ui.isPressedItem(target) ? .86 : ui.isHoverItem(target) ? 1.06 : 1
-    // MainScene.quantize: escalas em passos de 0,04.
-    await s.sprite(asset, factor === 1 ? r : scaled(r, Math.round(factor / .04) * .04))
+    const factor = extra * (ui.isPressedItem(target) ? .86 : ui.isHoverItem(target) ? 1.06 : 1)
+    await s.sprite(asset, factor === 1 ? r : scaled(r, quantize(factor)))
     if (this.isFocused(target)) focusRing(ctx, r, Math.min(r.width, r.height) * .3)
   }
 
@@ -386,28 +417,53 @@ export class MainScene {
     centered(ctx, `${m.taskPages.current + 1}/${m.taskPages.count}`, displayFont(28), moved(scaled(Layout.mainBadge, .88), 0, 3), '#8a4a10')
     this.pageButton(ctx, 'TASK_PAGE_PREVIOUS', Layout.taskPagePrevious, true, m.taskPages.current > 0)
     this.pageButton(ctx, 'TASK_PAGE_NEXT', Layout.taskPageNext, false, m.taskPages.current + 1 < m.taskPages.count)
+    const effects = this.view.effects
+    const latest = (id: string, kind: EffectKind) => effects?.list.findLast(effect => effect.kind === kind && effect.key === id)
     for (let i = 0; i < 6; i++) {
       const r = Layout.row(i), task = m.tasks[i]
-      if (this.dirty && !overlaps(grow(r, 8), this.dirty)) continue
-      if (!task) { await this.emptySlot(ctx, s, r, 'espaço livre'); continue }
-      const row = taskRect(r, task.done)
-      await s.sprite(task.done ? 'done' : 'pending', row, SliceSpecs.row)
-      const h = r.height, check = task.done ? 'checkMark' : 'check'
-      const checkImg = await this.image(check)
-      await this.item(ctx, s, check, fitInside(checkImg, checkRect(r)), action('TOGGLE_TASK', task.id))
-      const x = r.x + h * 1.25, max = taskTitleMax(r)
-      const fitted = taskTitleFit(ctx, task.title, r)
-      // MainScene.taskRow: o letreiro desloca o título inteiro; o recorte não se move.
-      const marquee = this.view.marquee
-      const moving = fitted.truncated && marquee?.taskId === task.id && marqueeStarted(marquee.elapsed)
-      const text = moving ? task.title : fitted.text
-      const textX = moving ? x - marqueeOffset(marquee.elapsed, Math.max(0, width(ctx, text, fitted.font) - max)) : x
-      ctx.save(); ctx.beginPath(); ctx.rect(x, r.y + 3, max, r.height - 6); ctx.clip()
-      draw(ctx, text, fitted.font, textX, centeredBaseline(ctx,fitted.font,r.y+r.height/2), task.done ? '#c27a9c' : INK)
-      if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.lineCap = 'round'; ctx.moveTo(textX, r.y + r.height / 2 + 1); ctx.lineTo(textX + width(ctx, text, fitted.font), r.y + r.height / 2 + 1); ctx.stroke() }
-      ctx.restore()
-      await this.item(ctx, s, 'close', closeRect(r), action('DELETE_TASK', task.id))
+      const skipped = this.dirty !== undefined && !overlaps(grow(r, 8), this.dirty)
+      if (!task) { if (!skipped) await this.emptySlot(ctx, s, r, 'espaço livre'); continue }
+      const created = latest(task.id, 'TASK_CREATED'), completed = latest(task.id, 'TASK_COMPLETED')
+      const p = completed ? progressAt(completed, effects!.now) : 0
+      if (!skipped) {
+        const e = created ? easeOutCubic(progressAt(created, effects!.now)) : 1
+        const pop = completed ? 1 + .35 * Math.sin(Math.PI * Math.min(1, p * 2.2)) : 1
+        ctx.save(); ctx.globalAlpha = e
+        await this.taskRow(ctx, s, moved(r, 0, (1 - e) * 14), task, pop, true)
+        ctx.restore()
+      }
+      if (completed) completionBurst(ctx, r, p) // as faíscas passam da linha: o recorte decide o que aparece
     }
+    for (const effect of effects?.list ?? []) {
+      if (effect.kind !== 'TASK_DELETED' || effect.slot >= 6) continue
+      const p = progressAt(effect, effects!.now)
+      ctx.save(); ctx.globalAlpha = .9 * (1 - p)
+      await this.taskRow(ctx, s, moved(Layout.row(effect.slot), easeOutCubic(p) * 44, 0), effect.ghost!, 1, false)
+      ctx.restore()
+    }
+  }
+
+  /** MainScene.taskRow; a linha fantasma (não interativa) não tem hover, foco nem letreiro. */
+  private async taskRow(ctx: CanvasRenderingContext2D, s: Surface, r: Rect, task: TaskRowModel, checkPop: number, interactive: boolean): Promise<void> {
+    const row = taskRect(r, task.done)
+    await s.sprite(task.done ? 'done' : 'pending', row, SliceSpecs.row)
+    const check = task.done ? 'checkMark' : 'check'
+    const checkVisual = fitInside(await this.image(check), checkRect(r))
+    if (interactive) await this.item(ctx, s, check, checkVisual, action('TOGGLE_TASK', task.id), checkPop)
+    else await s.sprite(check, checkVisual)
+    const x = r.x + r.height * 1.25, max = taskTitleMax(r)
+    const fitted = taskTitleFit(ctx, task.title, r)
+    // O letreiro desloca o título inteiro; o recorte não se move.
+    const marquee = this.view.marquee
+    const moving = interactive && fitted.truncated && marquee?.taskId === task.id && marqueeStarted(marquee.elapsed)
+    const text = moving ? task.title : fitted.text
+    const textX = moving ? x - marqueeOffset(marquee.elapsed, Math.max(0, width(ctx, text, fitted.font) - max)) : x
+    ctx.save(); ctx.beginPath(); ctx.rect(x, r.y + 3, max, r.height - 6); ctx.clip()
+    draw(ctx, text, fitted.font, textX, centeredBaseline(ctx,fitted.font,r.y+r.height/2), task.done ? '#c27a9c' : INK)
+    if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.lineCap = 'round'; ctx.moveTo(textX, r.y + r.height / 2 + 1); ctx.lineTo(textX + width(ctx, text, fitted.font), r.y + r.height / 2 + 1); ctx.stroke() }
+    ctx.restore()
+    if (interactive) await this.item(ctx, s, 'close', closeRect(r), action('DELETE_TASK', task.id))
+    else await s.sprite('close', closeRect(r))
   }
 
   /** MainScene.emptySlot: a base da tarefa pendente esmaecida, tracejado e coração. */
@@ -530,7 +586,7 @@ export class MainScene {
     }
     await this.notes(ctx, m)
     const tier = await this.image(assetForTier[m.achievementTier]), at = Layout.achievementTile
-    const mw = m.achievementTier === 'MAX' ? at.width * 1.2 : at.width * 1.6
+    const mw = (m.achievementTier === 'MAX' ? at.width * 1.2 : at.width * 1.6) * quantize(medalBounce(this.view.effects))
     await s.sprite(assetForTier[m.achievementTier], { x: at.x + at.width / 2 - mw / 2, y: at.y + at.height / 2 - mw * tier.naturalHeight / tier.naturalWidth / 2, width: mw, height: mw * tier.naturalHeight / tier.naturalWidth })
     this.label(ctx, Layout.achievementLabel, m.achievementLabel, v.achievementsOn ? m.achievementState : 'desligadas')
   }

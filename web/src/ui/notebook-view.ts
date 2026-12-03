@@ -1,6 +1,8 @@
 import type { AppCore } from '../application/app-core'
 import { pickMusicFiles } from '../audio/file-picker'
 import type { AppAudio } from '../audio/open-audio'
+import { EffectLayer } from './anim/effect-layer'
+import { CelebrationScene } from './celebration-scene'
 import { AppController } from './controller/app-controller'
 import { PlayerUi } from './controller/player-ui'
 import { loadFonts } from './fonts'
@@ -25,16 +27,23 @@ const SETTLE_MILLIS = 200
 export interface NotebookElements {
   readonly root: HTMLElement
   readonly canvas: HTMLCanvasElement
+  /** Canvas transparente das comemorações, sobre o do caderno. */
+  readonly overlay: HTMLCanvasElement
   readonly taskField: HTMLInputElement
   readonly noteField: HTMLInputElement
   readonly announcer: HTMLElement
 }
 
 /** Liga o canvas, os dois <input> transparentes e o controlador: a parte DOM do NotebookCanvas. */
-export function mountNotebook(elements: NotebookElements, app: AppCore, onError: (error: unknown) => void, audio?: AppAudio): () => void {
-  const { root, canvas, taskField, noteField, announcer } = elements
+export function mountNotebook(elements: NotebookElements, app: AppCore, onError: (error: unknown) => void, audio?: AppAudio,
+  /** Chamado uma vez, depois do primeiro desenho; recebe como avisar de uma versão nova. */
+  afterFirstPaint?: (announceUpdate: () => void) => void): () => void {
+  const { root, canvas, overlay, taskField, noteField, announcer } = elements
   const input = new TextInput(), noteInput = new TextInput()
-  const scene = new MainScene(new SpriteCache())
+  const sprites = new SpriteCache()
+  const scene = new MainScene(sprites), celebrations = new CelebrationScene(sprites)
+  const effects = new EffectLayer(() => performance.now())
+  let effectFrame = 0, effectsShown = false
   const painter = createPaintCoalescer(onError)
   const listeners = new AbortController(), { signal } = listeners
   const measure = document.createElement('canvas').getContext('2d')!
@@ -46,8 +55,8 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
   let footerTimer: ReturnType<typeof setTimeout> | undefined
 
   let model: ScreenModel
-  const controller = new AppController(app, input, noteInput, () => changed(), { sfx: audio?.sfx })
-  const player = audio && new PlayerUi(audio.music, pickMusicFiles, (text, warning) => controller.notifyUser(text, warning))
+  const controller = new AppController(app, input, noteInput, () => changed(), { sfx: audio?.sfx, effects })
+  const player = audio && new PlayerUi(audio.music, pickMusicFiles, (text, warning) => controller.notifyUser(text, warning), effects)
   if (player) controller.attachPlayer(player)
   // O player avisa no meio das próprias mudanças: a tela reage logo depois.
   const unsubscribe = audio?.music.onChange(() => queueMicrotask(() => {
@@ -92,12 +101,30 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
       settling = false
       await loadFonts()
       const footer = rotate(performance.now())
-      await scene.paint(canvas, model, { ...interaction.view(), footer }, undefined, settle)
-      if (settle && !footer.view.previous) canvas.dataset.settled = 'true' // no meio da troca ainda não é o repouso
+      const now = effects.now(), list = effects.active()
+      const frameEffects = list.length ? { list, now } : undefined
+      await scene.paint(canvas, model, { ...interaction.view(), footer, effects: frameEffects }, undefined, settle)
+      await celebrations.paint(overlay, model, frameEffects)
+      // No meio da troca ou de um efeito ainda não é o repouso.
+      if (settle && !footer.view.previous && !frameEffects) canvas.dataset.settled = 'true'
       if (!painter.hasPending()) canvas.dataset.ready = 'true'
+      animateEffects(frameEffects !== undefined)
+      const first = afterFirstPaint
+      afterFirstPaint = undefined
+      first?.(() => { if (!disposed) controller.announceUpdate() })
       animate()
       scheduleFooter(footer.moving)
     })
+  }
+
+  /** Um quadro por vez enquanto o que está na tela tem efeito; depois, o quadro volta a ser refeito sem recortes. */
+  function animateEffects(shown: boolean): void {
+    cancelAnimationFrame(effectFrame)
+    if (disposed) return
+    if (shown) effectFrame = requestAnimationFrame(render)
+    else if (effectsShown) scheduleSettle()
+    effectsShown = shown
+    canvas.dataset.effects = String(shown)
   }
 
   /** Alternância do rodapé neste instante; uma linha longa fica o bastante para o letreiro completar. */
@@ -296,6 +323,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     density.addEventListener('change', () => { watchDensity(); resized() }, { signal, once: true })
   }
   watchDensity()
+  effects.setOnActivate(() => { if (!disposed) paint() })
   changed()
 
   return () => {
@@ -310,5 +338,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     clearTimeout(animation)
     cancelAnimationFrame(footerFrame)
     clearTimeout(footerTimer)
+    cancelAnimationFrame(effectFrame)
+    effects.clear()
   }
 }

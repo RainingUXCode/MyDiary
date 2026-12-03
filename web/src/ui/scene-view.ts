@@ -1,7 +1,11 @@
+import type { Effect } from './anim/effect-layer'
 import type { FooterView } from './footer-rotation'
 import { InteractionState } from './widget/interaction-state'
 import { TextInput } from './widget/text-input'
 import type { UiAction } from './widget/ui-action'
+
+/** Efeitos em andamento e o instante deste quadro. */
+export interface EffectFrame { readonly list: readonly Effect[]; readonly now: number }
 
 /** Estado de interação de um quadro: tudo que a cena desenha e não faz parte do ScreenModel. */
 export interface SceneView {
@@ -14,6 +18,8 @@ export interface SceneView {
   readonly marquee: { readonly taskId: string; readonly elapsed: number } | undefined
   /** Alternância do rodapé neste instante; sem ela vale o aviso ou a última mensagem. */
   readonly footer?: { readonly view: FooterView; readonly now: number; readonly moving: boolean }
+  /** Só existe enquanto há efeito em andamento. */
+  readonly effects?: EffectFrame
 }
 
 /** Quadro em repouso: sem ponteiro, foco, texto ou letreiro. */

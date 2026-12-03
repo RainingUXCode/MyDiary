@@ -10,5 +10,6 @@ export const assetPaths = {
   tinyHeart: 'ui/tiny-heart.png', tinyStar: 'ui/tiny-star.png', tinyBook: 'ui/tiny-book.png', tinyStarBar: 'ui/tiny-star.png', heartDetail: 'ui/pink-detail-heart.png', heartOutlineSmall: 'ui/small-heart.png',
   achNone: 'achievements/05_roseta_vazia.png', achStars: 'achievements/06_estrela_on.png', achBronze: 'achievements/02_medalha_bronze.png',
   achSilver: 'achievements/03_medalha_prata.png', achGold: 'achievements/04_medalha_ouro.png', achMax: 'achievements/09_conquista_maxima.png',
+  achSparkles: 'achievements/08_brilhos.png', achGlintLeft: 'achievements/10_brilho_esquerdo.png', achGlintRight: 'achievements/11_brilho_direito.png',
 } as const
 export type AssetId = keyof typeof assetPaths

@@ -11,7 +11,7 @@
     "checksum:assets": "node scripts/check-assets.mjs",
     "test": "vitest run --exclude .tmp/**",
     "fixtures:java": "powershell -ExecutionPolicy Bypass -File scripts/generate-java-fixtures.ps1",
-    "test:browser": "node scripts/test-persistence-browser.mjs && node scripts/test-interaction-browser.mjs && node scripts/test-audio-browser.mjs",
+    "test:browser": "node scripts/test-persistence-browser.mjs && node scripts/test-interaction-browser.mjs && node scripts/test-audio-browser.mjs && node scripts/test-pwa-browser.mjs",
     "test:visual": "node tests/visual/measure-visual.mjs"
   },
   "dependencies": {

@@ -27,6 +27,9 @@ export class FooterMessages {
     this.last = `${this.time(latest.at)} · ${kind}${latest.taskTitle}`
   }
 
+  /** Mensagem do próprio aplicativo; fica até o próximo evento. */
+  announce(text: string): void { this.last = text }
+
   onEvent(event: DomainEvent): void {
     const text = event.type === 'TaskCreated' ? `Criada: ${event.task.title}`
       : event.type === 'TaskCompleted' ? `✓ Concluída: ${event.task.title}`

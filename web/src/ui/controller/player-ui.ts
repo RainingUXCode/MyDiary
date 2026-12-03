@@ -1,4 +1,5 @@
 import type { AddedFile, MusicPlayer } from '../../music/music-player'
+import { ignoringFailure, noEffects, type EffectSink } from '../anim/effect-layer'
 import { NO_PLAYER, PANEL_ROWS, type PlayerModel } from '../screen-model'
 import type { UiAction } from '../widget/ui-action'
 
@@ -20,8 +21,11 @@ export class PlayerUi {
   private panelOpen = false
   private offset = 0
   private lastMessage = ''
+  private wasPlaying = false
+  private readonly effects: EffectSink
 
-  constructor(music: MusicPlayer, picker: MusicPicker, notify: (text: string, warning: boolean) => void) {
+  constructor(music: MusicPlayer, picker: MusicPicker, notify: (text: string, warning: boolean) => void, effects: EffectSink = noEffects) {
+    this.effects = effects
     this.music = music
     this.picker = picker
     this.notify = notify
@@ -47,9 +51,14 @@ export class PlayerUi {
     return valid
   }
 
-  /** Avisa só mensagens novas. Seguro para chamar várias vezes. */
+  /** Avisa só mensagens novas e pede o anel só quando passa a tocar ou pausa. Seguro para chamar várias vezes. */
   onMusicChanged(): void {
-    const { message } = this.music.snapshot()
+    const { message, state } = this.music.snapshot()
+    const playing = state === 'PLAYING'
+    if (playing !== this.wasPlaying) {
+      this.wasPlaying = playing
+      ignoringFailure(() => this.effects.musicState(playing))
+    }
     if (message !== this.lastMessage) {
       this.lastMessage = message
       if (message) this.notify(message, true)

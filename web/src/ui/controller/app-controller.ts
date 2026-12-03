@@ -1,10 +1,13 @@
 import type { AppCore } from '../../application/app-core'
 import { LittleNotesService } from '../../application/little-notes-service'
 import { OBSERVER_KINDS, type ObserverKind } from '../../application/observer-preferences'
+import { AchievementProgress } from '../../domain/achievement-progress'
+import type { MilestoneUnlocked } from '../../domain/events'
 import { BoardFullError } from '../../domain/model'
 import { MAX_TASKS } from '../../domain/task-board'
 import { PersistenceError } from '../../persistence/errors'
 import { silentEffects, type SfxEffect, type SoundEffects } from '../../sfx/sfx-service'
+import { ignoringFailure, noEffects, type EffectSink } from '../anim/effect-layer'
 import { NO_PLAYER, type PanelMode, type ScreenModel } from '../screen-model'
 import type { TextInput } from '../widget/text-input'
 import { isPlayerAction, NEW_NOTE_ID, type UiAction } from '../widget/ui-action'
@@ -15,17 +18,19 @@ import { assembleScreen, pageCount, TASKS_PER_PAGE } from './screen-assembler'
 /** Tempo que um aviso fica no rodapé. */
 export const NOTICE_MILLIS = 4000
 const HISTORY_ROWS = 6
+export const NEW_VERSION_MESSAGE = 'Nova versão pronta: feche e abra o MyDiary'
 
 export interface ControllerOptions {
   readonly scheduler?: (task: () => void, millis: number) => void
   readonly time?: (instant: string) => string
   readonly sfx?: SoundEffects
+  readonly effects?: EffectSink
 }
 
 /**
  * Traduz ações do usuário em chamadas ao AppCore e devolve o modelo da tela (AppController do Java).
  * Validação, limite e pontuação são do domínio; aqui só navegação, campo, avisos e efeitos sonoros.
- * As ações do player nunca passam pelo núcleo das tarefas.
+ * As ações do player nunca passam pelo núcleo das tarefas. Efeitos são só aparência.
  */
 export class AppController {
   private readonly app: AppCore
@@ -49,8 +54,9 @@ export class AppController {
   private sfxSaveFailing = false
   private readonly sfx: SoundEffects
   private player: PlayerUi | undefined
-  /** Um marco com medalha foi desbloqueado pela ação em curso. */
-  private medal = false
+  private readonly effects: EffectSink
+  /** Marcos que o domínio acabou de publicar (CelebrationCollector): restaurar não publica, então nada se repete. */
+  private unlocked: MilestoneUnlocked[] = []
 
   constructor(app: AppCore, input: TextInput, noteInput: TextInput, onChange: () => void, options: ControllerOptions = {}) {
     this.app = app
@@ -63,7 +69,8 @@ export class AppController {
     this.footer.startFrom(app.history.entries()[0])
     this.sfx = options.sfx ?? silentEffects
     app.bus.subscribe(event => this.footer.onEvent(event))
-    app.bus.subscribe(event => { if (event.type === 'MilestoneUnlocked' && event.milestone.reward !== 'STAR') this.medal = true })
+    this.effects = options.effects ?? noEffects
+    app.bus.subscribe(event => { if (event.type === 'MilestoneUnlocked') this.unlocked.push(event) })
     this.stateSaveFailing = app.lastSaveError() !== undefined
     this.settingsSaveFailing = app.lastSettingsSaveError() !== undefined
     this.notesSaveFailing = app.notes.lastSaveError() !== undefined
@@ -106,6 +113,12 @@ export class AppController {
     this.onChange()
   }
 
+  /** Uma versão nova está baixada e esperando: o rodapé diz como trocar, sem forçar nada. */
+  announceUpdate(): void {
+    this.footer.announce(NEW_VERSION_MESSAGE)
+    this.notifyUser(NEW_VERSION_MESSAGE, false)
+  }
+
   handle(action: UiAction): void {
     if (action.type === 'SFX_TOGGLE' || action.type === 'SFX_VOLUME') this.handleSfxSetting(action)
     else if (isPlayerAction(action)) this.handlePlayer(action)
@@ -125,7 +138,7 @@ export class AppController {
   private handleApp(action: UiAction): void {
     // Navegar fecha a playlist; a música continua.
     if (action.type === 'NAV_LIST' || action.type === 'NAV_ALERTS' || action.type === 'NAV_RECORD') this.player?.closePanel()
-    this.medal = false
+    this.unlocked = []
     let sound: SfxEffect | undefined
     switch (action.type) {
       case 'NAV_LIST': this.navigate('TASKS'); sound = 'CLICK'; break
@@ -135,7 +148,7 @@ export class AppController {
       case 'TASK_PAGE_NEXT': if (this.changePage(1)) sound = 'PAGE'; break
       case 'ADD': case 'SUBMIT': if (this.submit()) sound = 'CREATE'; break
       case 'TOGGLE_TASK': sound = this.toggleTask(action.key); break
-      case 'DELETE_TASK': if (this.app.service.delete(action.key)) { this.setPage(this.taskPage); sound = 'CLICK' } break
+      case 'DELETE_TASK': if (this.deleteTask(action.key)) sound = 'CLICK'; break
       case 'TOGGLE_OBSERVER': if (this.toggleObserver(action.key)) sound = 'CLICK'; break
       case 'CLEAR': this.app.clearHistory(); this.historyOffset = 0; sound = 'CLICK'; break
       case 'SCROLL_HISTORY': this.scrollHistory(action.key); break
@@ -151,7 +164,7 @@ export class AppController {
       case 'NOTE_CANCEL': this.cancelNoteEditing(); break
     }
     // Medalha ou conquista máxima vence conclusão e estrela.
-    if (this.medal) sound = 'MEDAL'
+    if (this.celebrate()) sound = 'MEDAL'
     if (sound) this.sfx.play(sound)
   }
 
@@ -160,7 +173,34 @@ export class AppController {
     const before = done()
     if (before === undefined) return undefined
     this.app.service.toggle(id)
-    return !before && done() ? 'COMPLETE' : 'CLICK'
+    if (before || !done()) return 'CLICK'
+    ignoringFailure(() => this.effects.taskCompleted(id))
+    return 'COMPLETE'
+  }
+
+  /** O fantasma da linha só aparece se a página continuar a mesma. */
+  private deleteTask(id: string): boolean {
+    const rows = this.model().tasks, slot = rows.findIndex(row => row.id === id), page = this.taskPage
+    if (!this.app.service.delete(id)) return false
+    this.setPage(this.taskPage)
+    if (slot >= 0 && this.taskPage === page) ignoringFailure(() => this.effects.taskDeleted(rows[slot]!, slot))
+    return true
+  }
+
+  /** Comemora só marcos recém-publicados e só com o observador de Conquistas ligado; diz se houve medalha. */
+  private celebrate(): boolean {
+    const unlocked = this.unlocked.splice(0)
+    const show = this.app.observers.isEnabled('ACHIEVEMENTS')
+    let medal = false
+    for (const { milestone: { reward }, totalScored } of unlocked) {
+      if (reward !== 'STAR') medal = true
+      if (!show) continue // o desbloqueio continua real e sonoro; só a animação depende do observador
+      ignoringFailure(() => {
+        if (reward === 'STAR') this.effects.star(new AchievementProgress(totalScored).starsInCurrentTier())
+        else this.effects.medal(reward === 'BRONZE_MEDAL' ? 'BRONZE' : reward === 'SILVER_MEDAL' ? 'SILVER' : reward === 'GOLD_MEDAL' ? 'GOLD' : 'MAX')
+      })
+    }
+    return medal
   }
 
   /** Ligar toca um clique; desligar e ajustar o volume são silenciosos. */
@@ -207,8 +247,9 @@ export class AppController {
   private submit(): boolean {
     const text = this.input.text
     if (!text.trim()) { this.setNotice('Escreva um título para a tarefa'); return false }
+    let created: string
     try {
-      this.app.service.createTask(text)
+      created = this.app.service.createTask(text).id
     } catch (error) {
       if (error instanceof BoardFullError) this.setNotice(`Limite de ${MAX_TASKS} tarefas: conclua ou exclua uma para criar outra`)
       else if (error instanceof RangeError || error instanceof TypeError) this.setNotice(error.message)
@@ -218,6 +259,7 @@ export class AppController {
     this.input.clear()
     this.notice = ''
     this.setPage(Math.floor((this.app.service.tasks().length - 1) / TASKS_PER_PAGE))
+    ignoringFailure(() => this.effects.taskCreated(created))
     return true
   }
 

@@ -3,6 +3,7 @@ import { AppCore } from './application/app-core'
 import { BrowserIdGenerator, SystemClock } from './application/ports'
 import { openAudio, type AppAudio } from './audio/open-audio'
 import { IndexedDbDatabase } from './persistence/database'
+import { registerServiceWorker } from './pwa/register'
 import type { ScreenModel } from './ui/screen-model'
 import { MainScene } from './ui/main-scene'
 import { mountNotebook } from './ui/notebook-view'
@@ -35,6 +36,7 @@ function openApp(): Promise<Opened> {
 function Notebook() {
   const root = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const overlay = useRef<HTMLCanvasElement>(null)
   const taskField = useRef<HTMLInputElement>(null)
   const noteField = useRef<HTMLInputElement>(null)
   const announcer = useRef<HTMLParagraphElement>(null)
@@ -45,8 +47,9 @@ function Notebook() {
     openApp().then(({ app, audio }) => {
       if (cancelled) return
       unmount = mountNotebook({
-        root: root.current!, canvas: canvas.current!, taskField: taskField.current!, noteField: noteField.current!, announcer: announcer.current!,
-      }, app, e => setError(describe(e)), audio)
+        root: root.current!, canvas: canvas.current!, overlay: overlay.current!, taskField: taskField.current!, noteField: noteField.current!, announcer: announcer.current!,
+      }, app, e => setError(describe(e)), audio,
+        import.meta.env.PROD ? registerServiceWorker : undefined)
     }).catch(e => setError(describe(e)))
     return () => { cancelled = true; unmount?.() }
   }, [])
@@ -54,6 +57,7 @@ function Notebook() {
   const field = { type: 'text', className: 'canvas-field', autoComplete: 'off', spellCheck: false, tabIndex: -1 } as const
   return <main ref={root} className="canvas-viewport">
     <canvas ref={canvas} tabIndex={0} aria-label="MyDiary" />
+    <canvas ref={overlay} className="canvas-overlay" aria-hidden="true" />
     <input ref={taskField} {...field} aria-label="Nova tarefa" data-field="task" />
     <input ref={noteField} {...field} aria-label="Texto do bilhete" data-field="note" />
     <p ref={announcer} className="visually-hidden" aria-live="polite" />
