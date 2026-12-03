@@ -1,0 +1,244 @@
+{
+  "method": "Amostra isolada numa cópia de web/ fora do repositório: draw() desenha os contornos de GlyphVector.getOutline (sonda Java a 1000 pt) com Path2D; “direto” é a mesma cópia com fillText/strokeText, sem a camada 16×.",
+  "font": {
+    "sha256": "5a1448bf17b65bfbf9fd58e41cf045471413a26c0fe2f38aa67a567a1d95a4e7"
+  },
+  "outlines": {
+    "glyphs": 519,
+    "bytes": 401528,
+    "gzipBytes": 67896,
+    "latin1Glyphs": 190,
+    "latin1GzipBytes": 26447
+  },
+  "fidelity": {
+    "textRegions": 332,
+    "textMean16x": 1.315172171561485,
+    "textMeanPath2d": 1.843828134403773,
+    "worse": 118,
+    "better": 0,
+    "totals": [
+      {
+        "state": "tasks-notes-max",
+        "viewport": "1397x742",
+        "x16": 1.5313320611938945,
+        "path2d": 1.6221253861277631
+      },
+      {
+        "state": "tasks-notes-max",
+        "viewport": "1920x1080",
+        "x16": 1.7181920331790124,
+        "path2d": 1.814599247685185
+      },
+      {
+        "state": "observers-notes-max",
+        "viewport": "1397x742",
+        "x16": 1.3712692002693487,
+        "path2d": 1.4649991221080212
+      },
+      {
+        "state": "observers-notes-max",
+        "viewport": "1920x1080",
+        "x16": 1.6841333912037038,
+        "path2d": 1.7803578317901234
+      },
+      {
+        "state": "history-notes-max",
+        "viewport": "1397x742",
+        "x16": 1.4008107477131397,
+        "path2d": 1.5107565885310648
+      },
+      {
+        "state": "history-notes-max",
+        "viewport": "1920x1080",
+        "x16": 1.6603853202160495,
+        "path2d": 1.7639631558641975
+      },
+      {
+        "state": "tasks-six",
+        "viewport": "1397x742",
+        "x16": 1.4522079465624258,
+        "path2d": 1.5481075157200548
+      },
+      {
+        "state": "tasks-six",
+        "viewport": "1920x1080",
+        "x16": 1.6825120563271605,
+        "path2d": 1.7804817708333334
+      },
+      {
+        "state": "observers-one-off",
+        "viewport": "1397x742",
+        "x16": 1.3715865919847499,
+        "path2d": 1.4657409890659037
+      },
+      {
+        "state": "observers-one-off",
+        "viewport": "1920x1080",
+        "x16": 1.663021797839506,
+        "path2d": 1.7591280864197532
+      },
+      {
+        "state": "notes-partial",
+        "viewport": "1397x742",
+        "x16": 1.5990474389672131,
+        "path2d": 1.6864324206472476
+      },
+      {
+        "state": "notes-partial",
+        "viewport": "1920x1080",
+        "x16": 1.7677440200617285,
+        "path2d": 1.8599614197530865
+      }
+    ],
+    "navLabels": [
+      {
+        "viewport": "1397x742",
+        "name": "nav-list-label",
+        "x16": 1.379120879120879,
+        "path2d": 2.5525030525030523
+      },
+      {
+        "viewport": "1397x742",
+        "name": "nav-alerts-label",
+        "x16": 1.3962886597938144,
+        "path2d": 2.5055670103092784
+      },
+      {
+        "viewport": "1397x742",
+        "name": "nav-record-label",
+        "x16": 1.8182238667900092,
+        "path2d": 3.544403330249769
+      },
+      {
+        "viewport": "1920x1080",
+        "name": "nav-list-label",
+        "x16": 0.9680232558139535,
+        "path2d": 1.753875968992248
+      },
+      {
+        "viewport": "1920x1080",
+        "name": "nav-alerts-label",
+        "x16": 0.9041889483065954,
+        "path2d": 2.0066844919786098
+      },
+      {
+        "viewport": "1920x1080",
+        "name": "nav-record-label",
+        "x16": 1.4548076923076922,
+        "path2d": 3.1084134615384613
+      }
+    ]
+  },
+  "performance": {
+    "direto": [
+      {
+        "dpr": 1,
+        "cpu": 1,
+        "firstPaintMs": 256.89999999990687,
+        "coldMedianMs": 227.89999999990687,
+        "coldMaxMs": 420,
+        "repaintMs": 30.899999999906868,
+        "transientMaxBytes": 35149624,
+        "continuousPaints": 32,
+        "continuousPaintMs": 106.60000000009313,
+        "rendererFilledBytes": 681111552
+      },
+      {
+        "dpr": 1,
+        "cpu": 4,
+        "firstPaintMs": 1844.1000000000931,
+        "coldMedianMs": 622.4000000003725,
+        "coldMaxMs": 1230,
+        "repaintMs": 181.1999999997206,
+        "transientMaxBytes": 35149624,
+        "continuousPaints": 8,
+        "continuousPaintMs": 685.6000000000931,
+        "rendererFilledBytes": null
+      },
+      {
+        "dpr": 2,
+        "cpu": 1,
+        "firstPaintMs": 315.5,
+        "coldMedianMs": 253.1999999997206,
+        "coldMaxMs": 255.8000000002794,
+        "repaintMs": 151.60000000009313,
+        "transientMaxBytes": 119472108,
+        "continuousPaints": 17,
+        "continuousPaintMs": 182.40000000037253,
+        "rendererFilledBytes": 1467912192
+      },
+      {
+        "dpr": 2,
+        "cpu": 4,
+        "firstPaintMs": 2950.2000000001863,
+        "coldMedianMs": 1414.6999999997206,
+        "coldMaxMs": 2350.6999999997206,
+        "repaintMs": 674.2999999998137,
+        "transientMaxBytes": 119472108,
+        "continuousPaints": 4,
+        "continuousPaintMs": 2128.399999999907,
+        "rendererFilledBytes": null
+      }
+    ],
+    "path2d": [
+      {
+        "dpr": 1,
+        "cpu": 1,
+        "firstPaintMs": 250.10000000009313,
+        "coldMedianMs": 117.10000000009313,
+        "coldMaxMs": 211.89999999990687,
+        "repaintMs": 17.90000000037253,
+        "transientMaxBytes": 18560824,
+        "continuousPaints": 45,
+        "continuousPaintMs": 71.70000000018626,
+        "rendererFilledBytes": 806215680
+      },
+      {
+        "dpr": 1,
+        "cpu": 4,
+        "firstPaintMs": 1289.2000000001863,
+        "coldMedianMs": 535.5,
+        "coldMaxMs": 575.3000000002794,
+        "repaintMs": 124.10000000009313,
+        "transientMaxBytes": 18560824,
+        "continuousPaints": 9,
+        "continuousPaintMs": 505.3000000002794,
+        "rendererFilledBytes": null
+      },
+      {
+        "dpr": 2,
+        "cpu": 1,
+        "firstPaintMs": 284.5,
+        "coldMedianMs": 211.40000000037253,
+        "coldMaxMs": 224,
+        "repaintMs": 57.299999999813735,
+        "transientMaxBytes": 53116908,
+        "continuousPaints": 24,
+        "continuousPaintMs": 144.60000000009313,
+        "rendererFilledBytes": 1691426816
+      },
+      {
+        "dpr": 2,
+        "cpu": 4,
+        "firstPaintMs": 1837,
+        "coldMedianMs": 820.1999999997206,
+        "coldMaxMs": 1160.5,
+        "repaintMs": 241.6999999997206,
+        "transientMaxBytes": 53116908,
+        "continuousPaints": 6,
+        "continuousPaintMs": 870.6999999997206,
+        "rendererFilledBytes": null
+      }
+    ]
+  },
+  "crops": [
+    "path2d/navegacao-1397x742-java-16x-path2d-3x.png",
+    "path2d/rodape-1397x742-java-16x-path2d-3x.png",
+    "path2d/tarefas-1397x742-java-16x-path2d-3x.png",
+    "path2d/resumo-1397x742-java-16x-path2d-3x.png",
+    "path2d/navegacao-1920x1080-java-16x-path2d-3x.png",
+    "path2d/rodape-1920x1080-java-16x-path2d-3x.png",
+    "path2d/tarefas-1920x1080-java-16x-path2d-3x.png",
+    "path2d/resumo-1920x1080-java-16x-path2d-3x.png"
+  ]
+}

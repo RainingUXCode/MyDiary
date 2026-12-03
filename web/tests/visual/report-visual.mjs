@@ -30,12 +30,6 @@ const portedRows = ported.flatMap(([item, label, name, source, state]) => sizes.
   const rows = m.regions.filter(r => r.name === name && r.viewport === v && (!state || r.state === state) && r.pixels > 0)
   return [item, label, v, rows.length, n(meanOf(rows, 'beforeMeanChannelError')), n(meanOf(rows, 'meanChannelError')), source]
 }))
-const inkOf = (region, state) => sizes.map(v => {
-  const rows = inkRows.filter(r => r.region === region && r.viewport === v && (!state || r.state === state))
-  if (!rows.length) return null
-  const maxOf = (which) => Math.max(...rows.flatMap(x => edges.map(f => x[which][f] ?? 0)))
-  return [region + (state ? ` (${state})` : ''), v, rows.length, box(rows[0].java), box(rows[0].before), box(rows[0].web), maxOf('errorBefore'), maxOf('errorAfter')]
-})
 const crops = m.crops.filter(c => c.startsWith('diag-')), worst = m.crops.filter(c => c.startsWith('worst-'))
 const cropGroup = (prefixes) => crops.filter(c => prefixes.some(p => c.startsWith(`diag-${p}-`))).map(c => `- [${c}](${c})`).join('\n')
 
@@ -73,11 +67,70 @@ const distTable = table(['Tamanho', 'Tipo', 'Regiões', 'Mín. antes → depois'
   Object.entries(m.distributions).map(([k, d]) => { const [v, c] = k.split(':'); return [v, c, d.after.count, `${n(d.before.min, 3)} → ${n(d.after.min, 3)}`, `${n(d.before.median, 3)} → ${n(d.after.median, 3)}`, `${n(d.before.p95, 3)} → ${n(d.after.p95, 3)}`, `${n(d.before.max, 3)} → ${n(d.after.max, 3)}`] }))
 const inkFullTable = table(['Estado/tamanho', 'Texto', 'Java L/R/T/B', 'Web antes L/R/T/B', 'Web depois L/R/T/B', 'Erro antes L/R/T/B', 'Erro depois L/R/T/B', 'Altura Java/antes/depois'],
   inkRows.map(r => [`${r.state} ${r.viewport}`, r.region, box(r.java), box(r.before), box(r.web), err(r.errorBefore), err(r.errorAfter), `${r.java.height ?? '—'}/${r.before.height ?? '—'}/${r.web.height ?? '—'}`]))
-const visualTable = table(['Escala S', 'Textos', 'x visual: regra anterior (actualBoundingBox)', 'regra atual (tinta 1000 px, 26.6)', 'Largura visual: anterior', 'atual', 'Centro visual: anterior', 'atual'],
-  Object.entries(m.widthSummary).filter(([, s]) => s.visualXInk).map(([k, s]) => [k, s.visualXInk.count,
-    `${n(s.visualXBox.mean, 3)} (máx. ${n(s.visualXBox.max, 3)})`, `${n(s.visualXInk.mean, 3)} (máx. ${n(s.visualXInk.max, 3)})`,
-    `${n(s.visualWidthBox.mean, 3)} (p95 ${n(s.visualWidthBox.p95, 3)})`, `${n(s.visualWidthInk.mean, 3)} (p95 ${n(s.visualWidthInk.p95, 3)})`,
-    `${n(s.visualCenterBox.mean, 3)} (máx. ${n(s.visualCenterBox.max, 3)})`, `${n(s.visualCenterDevice.mean, 3)} (máx. ${n(s.visualCenterDevice.max, 3)})`]))
+// Desempenho do texto 16× (measure-performance.mjs) e amostra Path2D (experimento registrado).
+const perf = JSON.parse(await readFile(path.join(dir, 'performance.json'), 'utf8'))
+const p2d = JSON.parse(await readFile(path.join(dir, 'experiment-path2d.json'), 'utf8'))
+const mb = (v) => v === null || v === undefined ? '—' : n(v / 1048576, 1)
+const scen = (s) => `DPR ${s.dpr}, CPU ${s.cpu}×`
+const perfTable = table(['Cenário', 'Primeira pintura (ms)', 'Desde a navegação (ms)', 'Fria, tamanho novo: mediana (ms)', 'máx.', 'Repintura com cache (ms)'],
+  perf.scenarios.map(s => [scen(s), n(s.first.paintMs, 0), n(s.first.sinceNavigationMs, 0), n(s.cold.medianMs, 0), n(s.cold.maxMs, 0), n(s.repaint.medianMs, 0)]))
+const memoryTable = table(['Cenário', 'Camadas em cache: 1 tamanho (MB)', 'após 6 tamanhos', 'cache cheio (512)', 'Canvas temporários por pintura fria (máx., MB)', 'Maior canvas (px)', 'Processo renderer: início (MB)', 'após 20 tamanhos a mais'],
+  perf.scenarios.map(s => { const big = s.cold.paints.reduce((a, b) => b.largest > a.largest ? b : a)
+    return [scen(s), mb(s.memory.cacheFirst.bytes), mb(s.memory.cacheAfterCold.bytes), mb(s.memory.filled?.cache.bytes), mb(Math.max(...s.cold.paints.map(c => c.allocated))), `${big.maxWidth}×${big.maxHeight}`, mb(s.memory.processesFirst?.renderer), mb(s.memory.filled?.processes?.renderer)] }))
+const dragTable = table(['Cenário', 'Pedidos (a cada 50 ms)', 'Pinturas', 'Quadros compostos na tela', 'Intervalo entre quadros: mediana (ms)', 'máx.', 'Tarefa longa máx. (ms)', 'Pinturas com quadro intermediário'],
+  perf.scenarios.map(s => { const c = s.continuous; return [scen(s), c.requests, c.paints, c.screencastFrames, n(c.frameGapMsMedian, 0), n(c.frameGapMsMax, 0), n(c.longTaskMaxMs, 0), c.paintsWithFrameDuring] }))
+const variantTable = table(['Cenário', 'Fria mediana/máx. (ms): 16×', 'sem 16× (fillText)', 'Path2D', 'Repintura (ms): 16× / fillText / Path2D', 'Temporários máx. (MB): 16× / fillText / Path2D'],
+  perf.scenarios.map((s, i) => { const d = p2d.performance.direto[i], q = p2d.performance.path2d[i]
+    return [scen(s), `${n(s.cold.medianMs, 0)}/${n(s.cold.maxMs, 0)}`, `${n(d.coldMedianMs, 0)}/${n(d.coldMaxMs, 0)}`, `${n(q.coldMedianMs, 0)}/${n(q.coldMaxMs, 0)}`, `${n(s.repaint.medianMs, 0)} / ${n(d.repaintMs, 0)} / ${n(q.repaintMs, 0)}`, `${mb(Math.max(...s.cold.paints.map(c => c.allocated)))} / ${mb(d.transientMaxBytes)} / ${mb(q.transientMaxBytes)}`] }))
+const fid = p2d.fidelity
+const performanceSection = `## Desempenho do texto com supersampling 16×
+
+Chromium ${perf.environment.chromium} headless, ${perf.environment.cpu} (${perf.environment.threads} threads), servidor Vite de desenvolvimento, estado ${perf.environment.state}.
+CPU 4× via CDP. Pintura = da redimensão do canvas até o fim do desenho (com leitura de 1 px). Dados: [performance.json](performance.json).
+
+${perfTable}
+
+${memoryTable}
+
+### Redimensionamento contínuo (60 tamanhos, um a cada 50 ms)
+
+${dragTable}
+
+O que se vê: a tela **não pisca nem aparece pela metade** (nenhum quadro do navegador entrou no meio de uma pintura), mas fica
+**parada** enquanto cada pintura bloqueia a thread principal e salta para o tamanho novo quando ela termina: cerca de 3 saltos
+por segundo em DPR 1, 1 em DPR 2, um a cada ~2,4 s com CPU 4×, e um a cada 6–9 s em DPR 2 com CPU 4×. Nesse intervalo a
+página não responderia a toque ou clique. Medido em headless; como o compositor de uma janela real mostra o quadro antigo
+durante o arrasto não foi verificado.
+
+## Proposta (não implementada): contornos vetoriais da Cloud Soft com Path2D
+
+A pintura fria passa de 500 ms em DPR 2 e com CPU 4×, e cada uma aloca centenas de MB em canvas temporários.
+
+${variantTable}
+
+Fidelidade da amostra (média das ${fid.textRegions} regiões com texto): 16× **${n(fid.textMean16x, 3)}**, Path2D **${n(fid.textMeanPath2d, 3)}**;
+${fid.worse} regiões pioram mais de 0,5 nível e ${fid.better} melhoram. Para referência, antes da cobertura 16× (commit c5a6adb) a média era 6,2.
+
+${table(['Tamanho', 'Rótulo', 'Erro 16×', 'Erro Path2D'], fid.navLabels.map(r => [r.viewport, r.name, n(r.x16), n(r.path2d)]))}
+
+Recortes 3× para avaliação visual (**Java | 16× | Path2D**):
+
+${p2d.crops.map(c => `- [${c}](${c})`).join('\n')}
+
+Como seria:
+
+1. Gerador em tempo de build em \`web/scripts/\`: lê o OTF sem alterá-lo (SHA-256 ${p2d.font.sha256.slice(0, 16)}…, conferido por \`checksum:assets\`)
+   e grava contornos e limites por glifo num arquivo versionado. A amostra usou a sonda Java (\`GlyphVector.getOutline\`, JDK só
+   na geração, sem dependência nova). Alternativa sem JDK: leitor CFF próprio ou uma dependência de desenvolvimento.
+2. \`draw\`: um Path2D por glifo em cache; um traço e um preenchimento da forma combinada, como o Java. Caractere fora da fonte
+   continua no \`fillText\`.
+3. Tamanho: ${p2d.outlines.glyphs} caracteres = ${n(p2d.outlines.bytes / 1024, 0)} KB (${n(p2d.outlines.gzipBytes / 1024, 0)} KB gzip); só Latin-1 = ${n(p2d.outlines.latin1GzipBytes / 1024, 0)} KB gzip.
+4. Antes de adotar: conferir se a licença da Cloud Soft permite distribuir os contornos extraídos (não verifiquei).
+
+Limites: o Path2D ainda passa de 500 ms em DPR 2 com CPU 4× (e fica na faixa de 540–580 ms em DPR 1 com CPU 4×); esse tempo inclui
+desenhar os sprites, que não foi medido em separado. A memória do processo após muitos tamanhos é parecida nas três variantes, portanto vem principalmente fora do
+texto (as camadas de texto em cache são a parcela da tabela acima). ${''}Método: ${p2d.method}`
+
 const env = m.environment, burst = m.burstCheck
 
 const dashTable = table(['Tracejado', 'Estado/tamanho', 'Linha', 'Pixels da faixa (±2 px)', 'Erro antes', 'depois'],
@@ -132,9 +185,7 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 
 ${clusterList('baseClusters')}
 
-## Desempenho do texto (16×) e proposta Path2D
-
-Não medidos nesta rodada: o limite de uso da sessão foi atingido antes.
+${performanceSection}
 
 ## Compostos em tamanho real (Java | Web | diff)
 

@@ -539,9 +539,87 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 
 </details>
 
-## Desempenho do texto (16×) e proposta Path2D
+## Desempenho do texto com supersampling 16×
 
-Não medidos nesta rodada: o limite de uso da sessão foi atingido antes.
+Chromium 159.0.8154.6 headless, Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz (6 threads), servidor Vite de desenvolvimento, estado tasks-notes-max.
+CPU 4× via CDP. Pintura = da redimensão do canvas até o fim do desenho (com leitura de 1 px). Dados: [performance.json](performance.json).
+
+| Cenário | Primeira pintura (ms) | Desde a navegação (ms) | Fria, tamanho novo: mediana (ms) | máx. | Repintura com cache (ms) |
+|---|---|---:|---:|---:|---:|
+| DPR 1, CPU 1× | 507 | 780 | 287 | 512 | 43 |
+| DPR 1, CPU 4× | 3885 | 4822 | 2089 | 2571 | 177 |
+| DPR 2, CPU 1× | 946 | 1237 | 1063 | 1238 | 39 |
+| DPR 2, CPU 4× | 10319 | 11389 | 9490 | 11312 | 281 |
+
+| Cenário | Camadas em cache: 1 tamanho (MB) | após 6 tamanhos | cache cheio (512) | Canvas temporários por pintura fria (máx., MB) | Maior canvas (px) | Processo renderer: início (MB) | após 20 tamanhos a mais |
+|---|---|---:|---:|---:|---:|---:|---:|
+| DPR 1, CPU 1× | 0.5 | 4.1 | 14.0 | 358.3 | 8992×1020 | 172.4 | 770.9 |
+| DPR 1, CPU 4× | 0.5 | 4.1 | — | 358.3 | 8992×1020 | 251.4 | — |
+| DPR 2, CPU 1× | 2.1 | 15.7 | 53.0 | 1354.2 | 18080×2040 | 1039.5 | 1532.2 |
+| DPR 2, CPU 4× | 2.1 | 15.7 | — | 1354.2 | 18080×2040 | 258.0 | — |
+
+### Redimensionamento contínuo (60 tamanhos, um a cada 50 ms)
+
+| Cenário | Pedidos (a cada 50 ms) | Pinturas | Quadros compostos na tela | Intervalo entre quadros: mediana (ms) | máx. | Tarefa longa máx. (ms) | Pinturas com quadro intermediário |
+|---|---|---:|---:|---:|---:|---:|---:|
+| DPR 1, CPU 1× | 60 | 13 | 14 | 311 | 448 | 440 | 0 |
+| DPR 1, CPU 4× | 60 | 4 | 6 | 2376 | 2474 | 2472 | 0 |
+| DPR 2, CPU 1× | 60 | 6 | 7 | 947 | 1249 | 1276 | 0 |
+| DPR 2, CPU 4× | 60 | 3 | 4 | 5945 | 9527 | 9479 | 0 |
+
+O que se vê: a tela **não pisca nem aparece pela metade** (nenhum quadro do navegador entrou no meio de uma pintura), mas fica
+**parada** enquanto cada pintura bloqueia a thread principal e salta para o tamanho novo quando ela termina: cerca de 3 saltos
+por segundo em DPR 1, 1 em DPR 2, um a cada ~2,4 s com CPU 4×, e um a cada 6–9 s em DPR 2 com CPU 4×. Nesse intervalo a
+página não responderia a toque ou clique. Medido em headless; como o compositor de uma janela real mostra o quadro antigo
+durante o arrasto não foi verificado.
+
+## Proposta (não implementada): contornos vetoriais da Cloud Soft com Path2D
+
+A pintura fria passa de 500 ms em DPR 2 e com CPU 4×, e cada uma aloca centenas de MB em canvas temporários.
+
+| Cenário | Fria mediana/máx. (ms): 16× | sem 16× (fillText) | Path2D | Repintura (ms): 16× / fillText / Path2D | Temporários máx. (MB): 16× / fillText / Path2D |
+|---|---|---:|---:|---:|---:|
+| DPR 1, CPU 1× | 287/512 | 228/420 | 117/212 | 43 / 31 / 18 | 358.3 / 33.5 / 17.7 |
+| DPR 1, CPU 4× | 2089/2571 | 622/1230 | 536/575 | 177 / 181 / 124 | 358.3 / 33.5 / 17.7 |
+| DPR 2, CPU 1× | 1063/1238 | 253/256 | 211/224 | 39 / 152 / 57 | 1354.2 / 113.9 / 50.7 |
+| DPR 2, CPU 4× | 9490/11312 | 1415/2351 | 820/1161 | 281 / 674 / 242 | 1354.2 / 113.9 / 50.7 |
+
+Fidelidade da amostra (média das 332 regiões com texto): 16× **1.315**, Path2D **1.844**;
+118 regiões pioram mais de 0,5 nível e 0 melhoram. Para referência, antes da cobertura 16× (commit c5a6adb) a média era 6,2.
+
+| Tamanho | Rótulo | Erro 16× | Erro Path2D |
+|---|---|---:|---:|
+| 1397x742 | nav-list-label | 1.38 | 2.55 |
+| 1397x742 | nav-alerts-label | 1.40 | 2.51 |
+| 1397x742 | nav-record-label | 1.82 | 3.54 |
+| 1920x1080 | nav-list-label | 0.97 | 1.75 |
+| 1920x1080 | nav-alerts-label | 0.90 | 2.01 |
+| 1920x1080 | nav-record-label | 1.45 | 3.11 |
+
+Recortes 3× para avaliação visual (**Java | 16× | Path2D**):
+
+- [path2d/navegacao-1397x742-java-16x-path2d-3x.png](path2d/navegacao-1397x742-java-16x-path2d-3x.png)
+- [path2d/rodape-1397x742-java-16x-path2d-3x.png](path2d/rodape-1397x742-java-16x-path2d-3x.png)
+- [path2d/tarefas-1397x742-java-16x-path2d-3x.png](path2d/tarefas-1397x742-java-16x-path2d-3x.png)
+- [path2d/resumo-1397x742-java-16x-path2d-3x.png](path2d/resumo-1397x742-java-16x-path2d-3x.png)
+- [path2d/navegacao-1920x1080-java-16x-path2d-3x.png](path2d/navegacao-1920x1080-java-16x-path2d-3x.png)
+- [path2d/rodape-1920x1080-java-16x-path2d-3x.png](path2d/rodape-1920x1080-java-16x-path2d-3x.png)
+- [path2d/tarefas-1920x1080-java-16x-path2d-3x.png](path2d/tarefas-1920x1080-java-16x-path2d-3x.png)
+- [path2d/resumo-1920x1080-java-16x-path2d-3x.png](path2d/resumo-1920x1080-java-16x-path2d-3x.png)
+
+Como seria:
+
+1. Gerador em tempo de build em `web/scripts/`: lê o OTF sem alterá-lo (SHA-256 5a1448bf17b65bfb…, conferido por `checksum:assets`)
+   e grava contornos e limites por glifo num arquivo versionado. A amostra usou a sonda Java (`GlyphVector.getOutline`, JDK só
+   na geração, sem dependência nova). Alternativa sem JDK: leitor CFF próprio ou uma dependência de desenvolvimento.
+2. `draw`: um Path2D por glifo em cache; um traço e um preenchimento da forma combinada, como o Java. Caractere fora da fonte
+   continua no `fillText`.
+3. Tamanho: 519 caracteres = 392 KB (66 KB gzip); só Latin-1 = 26 KB gzip.
+4. Antes de adotar: conferir se a licença da Cloud Soft permite distribuir os contornos extraídos (não verifiquei).
+
+Limites: o Path2D ainda passa de 500 ms em DPR 2 com CPU 4× (e fica na faixa de 540–580 ms em DPR 1 com CPU 4×); esse tempo inclui
+desenhar os sprites, que não foi medido em separado. A memória do processo após muitos tamanhos é parecida nas três variantes, portanto vem principalmente fora do
+texto (as camadas de texto em cache são a parcela da tabela acima). Método: Amostra isolada numa cópia de web/ fora do repositório: draw() desenha os contornos de GlyphVector.getOutline (sonda Java a 1000 pt) com Path2D; “direto” é a mesma cópia com fillText/strokeText, sem a camada 16×.
 
 ## Compostos em tamanho real (Java | Web | diff)
 

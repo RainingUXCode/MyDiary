@@ -121,6 +121,12 @@ e `node tests/visual/report-visual.mjs`.
 - Achados não corrigidos: botão “+” dos bilhetes ausente na web; cantos dos painéis com raio 30 (Java: 15).
 - Falta: medir desempenho do texto 16× (DPR 1 e 2, CPU 4×, memória, redimensionamento contínuo) e, se necessário, a proposta Path2D com amostra.
 
+## Estado (rodada 4, concluída)
+
+- Desempenho do texto 16× medido (`node tests/visual/measure-performance.mjs`; `performance.json`): pintura fria de ~0,3 s (DPR 1) a ~9–11 s (DPR 2, CPU 4×), com centenas de MB de canvas temporários.
+- Proposta, não implementada: contornos vetoriais da Cloud Soft com `Path2D` (amostra em `experiment-path2d.json` e `path2d/`): muito mais rápido e leve, com texto um pouco menos fiel. Decisão do usuário.
+- Achados não corrigidos: botão “+” dos bilhetes ausente; cantos dos painéis com raio 30 (Java: 15).
+
 ## Pendências
 
 ### Obrigatório

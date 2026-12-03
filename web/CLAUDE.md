@@ -1,0 +1,16 @@
+# MyDiary Web (pasta web/)
+
+Regras permanentes (valem em todo pedido):
+
+- Responda em português do Brasil. Resumo final de no máximo 20 linhas: implementado / testado / pendente.
+- Só altere arquivos em web/. Nunca altere o Java, fontes, músicas, SFX, imagens, posicionamento nem as referências aprovadas. `npm run checksum:assets` deve passar.
+- Não apague nem mova nada. Sem merge e sem deploy. Commit e push só na branch web-mobile e só quando o pedido autorizar.
+- Alterações cirúrgicas, sem refatorações não pedidas. Sem novas dependências de execução (só React). Dependência de desenvolvimento só com justificativa.
+- Geometria, cores e regras vêm do código Java (commit 64b34c1); nada de ajuste visual por tentativa.
+- Fidelidade visual: o critério final é a minha avaliação dos compostos Java | Web | diff. Não defina limites nem acrescente medições além do que for pedido.
+
+Etapas (documento "MyDiary Web — Decisões de arquitetura"): 1 fundação (feita), 2 núcleo (feita), 3 persistência (feita), 4 tela estática (em fechamento), 5 interação, 6 áudio, 7 conquistas, efeitos e PWA.
+
+Pendências importantes: projeto na Vercel; persistência em Firefox e WebKit; conflito de abas no documento notes.
+
+Ritmo: por etapa, planeje em até uma página, implemente tudo, rode os testes, faça o commit (se autorizado) e entregue o resumo. Pare antes só se houver uma decisão que seja minha (layout novo, mudança de regra de negócio, custo alto).
