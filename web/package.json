@@ -11,7 +11,8 @@
     "checksum:assets": "node scripts/check-assets.mjs",
     "test": "vitest run",
     "fixtures:java": "powershell -ExecutionPolicy Bypass -File scripts/generate-java-fixtures.ps1",
-    "test:browser": "node scripts/test-persistence-browser.mjs"
+    "test:browser": "node scripts/test-persistence-browser.mjs",
+    "test:visual": "node tests/visual/measure-visual.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

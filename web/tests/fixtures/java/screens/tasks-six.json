@@ -1,0 +1,117 @@
+{
+  "mode": "TASKS",
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "Concluída: revisar o caderno",
+      "done": true
+    },
+    {
+      "id": "t2",
+      "title": "Planejar a próxima semana",
+      "done": false
+    },
+    {
+      "id": "t3",
+      "title": "Uma tarefa com um título longo que precisa terminar em reticências",
+      "done": true
+    },
+    {
+      "id": "t4",
+      "title": "Enviar os apontamentos",
+      "done": false
+    },
+    {
+      "id": "t5",
+      "title": "Ler as anotações",
+      "done": true
+    },
+    {
+      "id": "t6",
+      "title": "Preparar um resumo",
+      "done": false
+    }
+  ],
+  "observers": [
+    {
+      "key": "HISTORY",
+      "icon": "ICON_HISTORY",
+      "title": "Histórico",
+      "description": "Registra cada evento",
+      "enabled": true
+    },
+    {
+      "key": "COUNTER",
+      "icon": "ICON_COUNTER",
+      "title": "Contador",
+      "description": "Conta tarefas concluídas",
+      "enabled": true
+    },
+    {
+      "key": "ACHIEVEMENTS",
+      "icon": "ACH_STAR_ON",
+      "title": "Conquistas",
+      "description": "Premia marcos de progresso",
+      "enabled": true
+    }
+  ],
+  "history": [
+    {
+      "time": "21:40",
+      "text": "Concluída: Desenhar o diagrama"
+    },
+    {
+      "time": "21:32",
+      "text": "Concluída: Estudar o Observer"
+    },
+    {
+      "time": "21:20",
+      "text": "Criada: Ensaiar a apresentação"
+    },
+    {
+      "time": "21:15",
+      "text": "Criada: Escrever o README"
+    }
+  ],
+  "littleNotes": {
+    "items": [
+      {
+        "id": "note-1",
+        "text": "Você está indo muito bem!"
+      },
+      {
+        "id": "note-2",
+        "text": "Respire fundo e continue."
+      },
+      {
+        "id": "note-3",
+        "text": "Pequenos passos também contam."
+      }
+    ],
+    "editingId": ""
+  },
+  "achievementLabel": "Conquistas",
+  "achievementState": "algumas ainda",
+  "achievementTier": "BRONZE",
+  "footerMessage": "21:40 · ✓ Concluída: Desenhar o diagrama",
+  "newAchievement": true,
+  "views": {
+    "historyOn": true,
+    "counterOn": true,
+    "done": 3,
+    "total": 6,
+    "achievementsOn": true
+  },
+  "feedback": {
+    "notice": "",
+    "warning": false,
+    "fieldHighlight": false,
+    "placeholder": ""
+  },
+  "historyOffset": 0,
+  "taskPages": {
+    "current": 0,
+    "count": 1,
+    "totalTasks": 6
+  }
+}

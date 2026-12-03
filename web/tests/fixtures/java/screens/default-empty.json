@@ -1,0 +1,56 @@
+{
+  "mode": "TASKS",
+  "tasks": [],
+  "observers": [
+    {
+      "key": "HISTORY",
+      "icon": "ICON_HISTORY",
+      "title": "Histórico",
+      "description": "Registra cada evento",
+      "enabled": true
+    },
+    {
+      "key": "COUNTER",
+      "icon": "ICON_COUNTER",
+      "title": "Contador",
+      "description": "Conta tarefas concluídas",
+      "enabled": true
+    },
+    {
+      "key": "ACHIEVEMENTS",
+      "icon": "ACH_STAR_ON",
+      "title": "Conquistas",
+      "description": "Premia marcos de progresso",
+      "enabled": true
+    }
+  ],
+  "history": [],
+  "littleNotes": {
+    "items": [],
+    "editingId": ""
+  },
+  "achievementLabel": "Conquistas",
+  "achievementState": "nenhuma ainda",
+  "achievementTier": "NONE",
+  "footerMessage": "",
+  "newAchievement": false,
+  "views": {
+    "historyOn": true,
+    "counterOn": true,
+    "done": 0,
+    "total": 0,
+    "achievementsOn": true
+  },
+  "feedback": {
+    "notice": "",
+    "warning": false,
+    "fieldHighlight": false,
+    "placeholder": ""
+  },
+  "historyOffset": 0,
+  "taskPages": {
+    "current": 0,
+    "count": 1,
+    "totalTasks": 0
+  }
+}

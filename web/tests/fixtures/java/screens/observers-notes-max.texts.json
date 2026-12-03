@@ -1,0 +1,210 @@
+[
+  {
+    "region": "logo-observer",
+    "text": "Observer",
+    "role": "display",
+    "requestedSize": 42,
+    "javaFontSize": 42.0,
+    "javaWidth": 176.0
+  },
+  {
+    "region": "logo-notes",
+    "text": "Notes",
+    "role": "display",
+    "requestedSize": 31,
+    "javaFontSize": 31.0,
+    "javaWidth": 84.0
+  },
+  {
+    "region": "nav-list",
+    "text": "LIST",
+    "role": "display",
+    "requestedSize": 27,
+    "javaFontSize": 27.899999618530273,
+    "javaWidth": 59.0
+  },
+  {
+    "region": "nav-observers",
+    "text": "ALERTS",
+    "role": "display",
+    "requestedSize": 26,
+    "javaFontSize": 26.0,
+    "javaWidth": 93.0
+  },
+  {
+    "region": "nav-history",
+    "text": "RECORD",
+    "role": "display",
+    "requestedSize": 24,
+    "javaFontSize": 24.0,
+    "javaWidth": 91.0
+  },
+  {
+    "region": "input-placeholder",
+    "text": "Escreva uma nova tarefa...",
+    "role": "secondary",
+    "requestedSize": 25,
+    "javaFontSize": 22.5,
+    "javaWidth": 271.0
+  },
+  {
+    "region": "add-button",
+    "text": "+ ADD",
+    "role": "display",
+    "requestedSize": 32,
+    "javaFontSize": 32.0,
+    "javaWidth": 89.0
+  },
+  {
+    "region": "main-ribbon",
+    "text": "Observadores",
+    "role": "display",
+    "requestedSize": 31,
+    "javaFontSize": 29.0,
+    "javaWidth": 186.0
+  },
+  {
+    "region": "observer-title-1",
+    "text": "Histórico",
+    "role": "display",
+    "requestedSize": 22,
+    "javaFontSize": 22.0,
+    "javaWidth": 92.0
+  },
+  {
+    "region": "observer-description-1",
+    "text": "Registra cada evento",
+    "role": "body",
+    "requestedSize": 18,
+    "javaFontSize": 16.559999465942383,
+    "javaWidth": 161.0
+  },
+  {
+    "region": "observer-title-2",
+    "text": "Contador",
+    "role": "display",
+    "requestedSize": 22,
+    "javaFontSize": 22.0,
+    "javaWidth": 94.0
+  },
+  {
+    "region": "observer-description-2",
+    "text": "Conta tarefas concluídas",
+    "role": "body",
+    "requestedSize": 18,
+    "javaFontSize": 16.559999465942383,
+    "javaWidth": 191.0
+  },
+  {
+    "region": "observer-title-3",
+    "text": "Conquistas",
+    "role": "display",
+    "requestedSize": 22,
+    "javaFontSize": 22.0,
+    "javaWidth": 113.0
+  },
+  {
+    "region": "observer-description-3",
+    "text": "Premia marcos de progresso",
+    "role": "body",
+    "requestedSize": 18,
+    "javaFontSize": 16.559999465942383,
+    "javaWidth": 219.0
+  },
+  {
+    "region": "summary-ribbon",
+    "text": "Resumo",
+    "role": "display",
+    "requestedSize": 31,
+    "javaFontSize": 31.0,
+    "javaWidth": 112.0
+  },
+  {
+    "region": "counter",
+    "text": "2 de 4",
+    "role": "display",
+    "requestedSize": 28,
+    "javaFontSize": 28.0,
+    "javaWidth": 84.0
+  },
+  {
+    "region": "summary-tasks",
+    "text": "tarefas",
+    "role": "body",
+    "requestedSize": 26,
+    "javaFontSize": 23.920000076293945,
+    "javaWidth": 79.0
+  },
+  {
+    "region": "summary-completed",
+    "text": "concluídas",
+    "role": "body",
+    "requestedSize": 26,
+    "javaFontSize": 23.920000076293945,
+    "javaWidth": 119.0
+  },
+  {
+    "region": "notes-title",
+    "text": "Little Notes",
+    "role": "body",
+    "requestedSize": 25,
+    "javaFontSize": 23.0,
+    "javaWidth": 125.0
+  },
+  {
+    "region": "notes-count",
+    "text": "3 bilhetinhos",
+    "role": "secondary",
+    "requestedSize": 20,
+    "javaFontSize": 18.0,
+    "javaWidth": 109.0
+  },
+  {
+    "region": "note-1",
+    "text": "Você está indo muito bem!",
+    "role": "body",
+    "requestedSize": 17,
+    "javaFontSize": 15.640000343322754,
+    "javaWidth": 195.0
+  },
+  {
+    "region": "note-2",
+    "text": "Respire fundo e continue.",
+    "role": "body",
+    "requestedSize": 17,
+    "javaFontSize": 15.640000343322754,
+    "javaWidth": 186.0
+  },
+  {
+    "region": "note-3",
+    "text": "Pequenos passos também contam.",
+    "role": "body",
+    "requestedSize": 17,
+    "javaFontSize": 15.640000343322754,
+    "javaWidth": 250.0
+  },
+  {
+    "region": "achievement-title",
+    "text": "16/16 marcos",
+    "role": "body",
+    "requestedSize": 25,
+    "javaFontSize": 23.0,
+    "javaWidth": 152.0
+  },
+  {
+    "region": "achievement-state",
+    "text": "todas desbloqueadas",
+    "role": "secondary",
+    "requestedSize": 20,
+    "javaFontSize": 18.0,
+    "javaWidth": 174.0
+  },
+  {
+    "region": "footer",
+    "text": "21:40 · ✓ Concluída: Desenhar o diagrama",
+    "role": "body",
+    "requestedSize": 23,
+    "javaFontSize": 21.15999984741211,
+    "javaWidth": 409.0
+  }
+]

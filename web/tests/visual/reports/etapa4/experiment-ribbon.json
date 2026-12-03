@@ -1,0 +1,57 @@
+{
+  "note": "Experimento temporário (revertido): caixa, tamanho e contorno α=200 de MainScene.ribbon() aplicados aos títulos Resumo e Histórico.",
+  "results": [
+    {
+      "state": "history-notes-max",
+      "viewport": "1397x742",
+      "region": "summary-ribbon-title",
+      "withoutRibbonPort": {
+        "mean": 42.78864247311828,
+        "p95": 201
+      },
+      "withRibbonPort": {
+        "mean": 16.28040994623656,
+        "p95": 64
+      }
+    },
+    {
+      "state": "history-notes-max",
+      "viewport": "1920x1080",
+      "region": "summary-ribbon-title",
+      "withoutRibbonPort": {
+        "mean": 36.42932126696832,
+        "p95": 202
+      },
+      "withRibbonPort": {
+        "mean": 8.406606334841628,
+        "p95": 41
+      }
+    },
+    {
+      "state": "history-notes-max",
+      "viewport": "1397x742",
+      "region": "main-ribbon-title",
+      "withoutRibbonPort": {
+        "mean": 39.61530748663102,
+        "p95": 201
+      },
+      "withRibbonPort": {
+        "mean": 11.284592245989305,
+        "p95": 50
+      }
+    },
+    {
+      "state": "history-notes-max",
+      "viewport": "1920x1080",
+      "region": "main-ribbon-title",
+      "withoutRibbonPort": {
+        "mean": 36.850267379679146,
+        "p95": 202
+      },
+      "withRibbonPort": {
+        "mean": 9.001247771836008,
+        "p95": 45
+      }
+    }
+  ]
+}
