@@ -1,0 +1,156 @@
+import { DatabaseUnavailableError, normalizePersistenceError, RevisionConflictError } from './errors'
+
+export interface StoredRecord<T> { readonly key: string; readonly revision: number; readonly document: T }
+export type RecordValue = { readonly revision: number; readonly document: unknown; readonly valid?: boolean }
+
+export interface DatabasePort {
+  get<T>(key: string): Promise<StoredRecord<T> | undefined>
+  getAll(prefix?: string): Promise<readonly StoredRecord<unknown>[]>
+  put(key: string, document: unknown, expectedRevision: number | null): Promise<number>
+  transaction<T>(operation: (tx: DatabaseTransaction) => T): Promise<T>
+}
+
+export interface DatabaseTransaction {
+  get(key: string): Promise<RecordValue | undefined>
+  put(key: string, value: RecordValue): void
+  delete(key: string): void
+  keys(prefix?: string): Promise<readonly string[]>
+}
+
+const DB_NAME = 'mydiary'
+const STORE_NAME = 'documents'
+const DB_VERSION = 1
+
+export class IndexedDbDatabase implements DatabasePort {
+  private opening?: Promise<IDBDatabase>
+
+  async close(): Promise<void> {
+    const db = await this.opening?.catch(() => undefined)
+    db?.close()
+    this.opening = undefined
+  }
+
+  private open(): Promise<IDBDatabase> {
+    if (this.opening) return this.opening
+    if (!globalThis.indexedDB) return Promise.reject(new DatabaseUnavailableError())
+    const opening = new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION)
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(STORE_NAME)) request.result.createObjectStore(STORE_NAME)
+      }
+      request.onsuccess = () => {
+        const db = request.result
+        db.onversionchange = () => { db.close(); this.opening = undefined }
+        resolve(db)
+      }
+      request.onerror = () => reject(normalizePersistenceError(request.error))
+      request.onblocked = () => reject(new DatabaseUnavailableError())
+    }).catch((error: unknown) => { this.opening = undefined; throw normalizePersistenceError(error) })
+    this.opening = opening
+    return opening
+  }
+
+  async get<T>(key: string): Promise<StoredRecord<T> | undefined> {
+    const db = await this.open()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly')
+      const request = tx.objectStore(STORE_NAME).get(key)
+      request.onsuccess = () => resolve(request.result ? { key, ...request.result as RecordValue } as StoredRecord<T> : undefined)
+      request.onerror = () => reject(normalizePersistenceError(request.error))
+      tx.onabort = () => reject(normalizePersistenceError(tx.error))
+    })
+  }
+
+  async getAll(prefix = ''): Promise<readonly StoredRecord<unknown>[]> {
+    const db = await this.open()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly')
+      const store = tx.objectStore(STORE_NAME)
+      const keys = store.getAllKeys()
+      const values = store.getAll()
+      tx.oncomplete = () => resolve(keys.result.flatMap((rawKey, index) => {
+        const key = String(rawKey)
+        return key.startsWith(prefix) ? [{ key, ...values.result[index] as RecordValue }] : []
+      }))
+      tx.onerror = () => reject(normalizePersistenceError(tx.error))
+      tx.onabort = () => reject(normalizePersistenceError(tx.error))
+    })
+  }
+
+  async put(key: string, document: unknown, expectedRevision: number | null): Promise<number> {
+    return this.transaction(async (tx) => {
+      const current = await tx.get(key)
+      const revision = current?.revision ?? null
+      if (revision !== expectedRevision) throw new RevisionConflictError()
+      const nextRevision = (revision ?? 0) + 1
+      if (current && current.valid !== false && key === 'state') tx.put('state:backup', { revision: current.revision, document: current.document })
+      tx.put(key, { revision: nextRevision, document })
+      return nextRevision
+    })
+  }
+
+  async transaction<T>(operation: (tx: DatabaseTransaction) => T | Promise<T>): Promise<T> {
+    const db = await this.open()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite')
+      const store = tx.objectStore(STORE_NAME)
+      let value: T
+      let operationError: unknown
+      const adapter: DatabaseTransaction = {
+        get(key) { return new Promise((resolve, reject) => {
+          const request = store.get(key)
+          request.onsuccess = () => resolve(request.result as RecordValue | undefined)
+          request.onerror = () => reject(request.error)
+        }) },
+        put(key, record) { store.put(record, key) },
+        delete(key) { store.delete(key) },
+        keys(prefix = '') { return new Promise((resolve, reject) => {
+          const request = store.getAllKeys()
+          request.onsuccess = () => resolve((request.result as IDBValidKey[]).map(String).filter((key) => key.startsWith(prefix)))
+          request.onerror = () => reject(request.error)
+        }) },
+      }
+      Promise.resolve().then(() => operation(adapter)).then((result) => { value = result }, (error: unknown) => {
+        operationError = error
+        try { tx.abort() } catch { /* transaction already ended */ }
+      })
+      tx.oncomplete = () => resolve(value!)
+      tx.onerror = () => reject(normalizePersistenceError(operationError ?? tx.error))
+      tx.onabort = () => reject(operationError ?? normalizePersistenceError(tx.error))
+    })
+  }
+}
+
+export class MemoryDatabase implements DatabasePort {
+  private readonly values = new Map<string, RecordValue>()
+  async get<T>(key: string): Promise<StoredRecord<T> | undefined> {
+    const value = this.values.get(key)
+    return value ? { key, ...structuredClone(value) as RecordValue } as StoredRecord<T> : undefined
+  }
+  async getAll(prefix = ''): Promise<readonly StoredRecord<unknown>[]> {
+    return [...this.values].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => ({ key, ...structuredClone(value) }))
+  }
+  async put(key: string, document: unknown, expectedRevision: number | null): Promise<number> {
+    return this.transaction(async (tx) => {
+      const current = await tx.get(key)
+      if ((current?.revision ?? null) !== expectedRevision) throw new RevisionConflictError()
+      const next = (current?.revision ?? 0) + 1
+      if (current && current.valid !== false && key === 'state') tx.put('state:backup', current)
+      tx.put(key, { revision: next, document: structuredClone(document) })
+      return next
+    })
+  }
+  async transaction<T>(operation: (tx: DatabaseTransaction) => T | Promise<T>): Promise<T> {
+    const draft = new Map([...this.values].map(([key, value]) => [key, structuredClone(value)]))
+    const tx: DatabaseTransaction = {
+      get: async (key) => draft.get(key),
+      put: (key, value) => { draft.set(key, structuredClone(value)) },
+      delete: (key) => { draft.delete(key) },
+      keys: async (prefix = '') => [...draft.keys()].filter((key) => key.startsWith(prefix)),
+    }
+    const result = await operation(tx)
+    this.values.clear()
+    for (const [key, value] of draft) this.values.set(key, value)
+    return result
+  }
+}

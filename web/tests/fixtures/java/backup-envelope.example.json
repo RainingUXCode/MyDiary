@@ -1,0 +1,69 @@
+{
+  "format": "mydiary-backup",
+  "formatVersion": 1,
+  "exportedAt": "2026-11-13T21:40:00Z",
+  "documents": {
+    "state": {
+      "formatVersion": 1,
+      "savedAt": "2026-11-13T21:40:00Z",
+      "tasks": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "title": "Ler capítulo",
+          "completed": true,
+          "scored": true
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "title": "Planejar semana",
+          "completed": false,
+          "scored": false
+        }
+      ],
+      "achievements": {
+        "scoredTaskIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      "history": [
+        {
+          "at": "2026-11-13T21:39:59Z",
+          "kind": "COMPLETED",
+          "taskId": "00000000-0000-4000-8000-000000000001",
+          "title": "Ler capítulo"
+        },
+        {
+          "at": "2026-11-13T21:40:00Z",
+          "kind": "CREATED",
+          "taskId": "00000000-0000-4000-8000-000000000001",
+          "title": "Ler capítulo"
+        }
+      ],
+      "taskPage": 2
+    },
+    "settings": {
+      "formatVersion": 1,
+      "observers": {
+        "HISTORY": true,
+        "COUNTER": false,
+        "ACHIEVEMENTS": true
+      }
+    },
+    "notes": {
+      "formatVersion": 1,
+      "notes": [
+        {
+          "id": "note-1",
+          "text": "Ligar para a escola"
+        },
+        {
+          "id": "note-2",
+          "text": "Comprar caderno"
+        }
+      ]
+    }
+  },
+  "addedMusicNames": [
+    "trilha-local.ogg"
+  ]
+}

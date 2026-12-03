@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "checksum:assets": "node scripts/check-assets.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fixtures:java": "powershell -ExecutionPolicy Bypass -File scripts/generate-java-fixtures.ps1",
+    "test:browser": "node scripts/test-persistence-browser.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -21,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "playwright": "^1.65.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"
