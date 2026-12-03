@@ -8,6 +8,8 @@ import { SpriteCache } from './sprite-cache'
 import { centerBaseline, centered, draw, ellipsize, fit, prepareTextContext, visualBounds, visualCenterBaseline, width } from './text-painter'
 import type { Tint } from './sprite-cache'
 import { checkRect, closeRect, grow, noteCloseVisualRect, taskTitleFit, taskTitleMax, toggleRect } from './scene-hit'
+import { drawFooter, drawPlaylist, type PlayerKit } from './player-scene'
+import { playerOf, playlistOpen } from './screen-model'
 import { marqueeOffset, marqueeStarted, restingView, type SceneView } from './scene-view'
 import { canAddNote } from './widget/focus-ring'
 import { action, NEW_NOTE_ID, sameAction, type ButtonId, type UiAction } from './widget/ui-action'
@@ -144,8 +146,10 @@ const noteShadow = (width: number, height: number): HTMLCanvasElement | Offscree
 }
 
 const NAV: readonly ButtonId[] = ['NAV_LIST', 'NAV_ALERTS', 'NAV_RECORD']
-const MAIN_BUTTONS: readonly ButtonId[] = ['CLEAR', 'TASK_PAGE_PREVIOUS', 'TASK_PAGE_NEXT']
-const MAIN_ITEMS: readonly string[] = ['TOGGLE_TASK', 'DELETE_TASK', 'TOGGLE_OBSERVER']
+const MAIN_BUTTONS: readonly ButtonId[] = ['CLEAR', 'TASK_PAGE_PREVIOUS', 'TASK_PAGE_NEXT', 'PLAYER_ADD']
+const MAIN_ITEMS: readonly string[] = ['TOGGLE_TASK', 'DELETE_TASK', 'TOGGLE_OBSERVER',
+  'PLAYER_PLAY', 'PLAYER_REMOVE', 'PLAYER_UP', 'PLAYER_DOWN', 'PLAYER_REPEAT', 'PLAYER_VOLUME', 'SFX_TOGGLE', 'SFX_VOLUME']
+const FOOTER_BUTTONS: readonly ButtonId[] = ['PLAYER_PREVIOUS', 'PLAYER_TOGGLE', 'PLAYER_NEXT', 'PLAYER_PANEL']
 /** Áreas que contêm tudo o que cada seção desenha (anéis de foco incluídos). */
 const SECTION = {
   nav: { x: 100, y: 255, width: 220, height: 265 },
@@ -173,10 +177,11 @@ function watches(model: ScreenModel, view: SceneView): Watch[] {
     ['field', grow(Layout.textField, 12), [model.feedback.placeholder, model.feedback.fieldHighlight, field(view.input)]],
     ['add', grow(Layout.add, 12), button('ADD')],
     ['main', SECTION.main, [model.mode, model.tasks, model.observers, model.history, model.historyOffset, model.taskPages, model.views.historyOn,
-      MAIN_BUTTONS.map(button), item(MAIN_ITEMS)]],
+      MAIN_BUTTONS.map(button), item(MAIN_ITEMS), model.player]],
     ['summary', SECTION.summary, [model.views, model.achievementTier, model.achievementLabel, model.achievementState, model.littleNotes,
       item(['NOTE_ADD', 'NOTE_EDIT', 'NOTE_DELETE'])]],
-    ['footer', SECTION.footer, [model.feedback.notice, model.feedback.warning, model.footerMessage, model.newAchievement]],
+    ['footer', SECTION.footer, [model.feedback.notice, model.feedback.warning, model.footerMessage, model.newAchievement,
+      playerOf(model).available, playerOf(model).playing, FOOTER_BUTTONS.map(button), view.footer && [view.footer.view, view.footer.moving ? view.footer.now : 0]]],
   ]
   const editing = model.littleNotes.editingId
   const index = editing === NEW_NOTE_ID ? model.littleNotes.items.length : model.littleNotes.items.findIndex(note => note.id === editing)
@@ -358,8 +363,10 @@ export class MainScene {
 
   private async mainPanel(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     this.panel(ctx, Layout.mainPanel, false)
-    await this.ribbon(ctx, s, 'titlePink', m.mode === 'OBSERVERS' ? Layout.mainRibbonWide : Layout.mainRibbon,
-      m.mode === 'TASKS' ? 'Tarefas' : m.mode === 'OBSERVERS' ? 'Observadores' : 'Histórico', '#b8205f')
+    const list = playlistOpen(m)
+    await this.ribbon(ctx, s, 'titlePink', m.mode === 'OBSERVERS' && !list ? Layout.mainRibbonWide : Layout.mainRibbon,
+      list ? 'Playlist' : m.mode === 'TASKS' ? 'Tarefas' : m.mode === 'OBSERVERS' ? 'Observadores' : 'Histórico', '#b8205f')
+    if (list) { await drawPlaylist(this.kit(ctx, s), playerOf(m)); return }
     if (m.mode === 'TASKS') await this.tasks(ctx, s, m)
     if (m.mode === 'OBSERVERS') await this.observers(ctx, s, m)
     if (m.mode === 'HISTORY') await this.history(ctx, s, m)
@@ -382,16 +389,7 @@ export class MainScene {
     for (let i = 0; i < 6; i++) {
       const r = Layout.row(i), task = m.tasks[i]
       if (this.dirty && !overlaps(grow(r, 8), this.dirty)) continue
-      if (!task) {
-        ctx.save(); ctx.globalAlpha = .55; await s.sprite('pending', r, SliceSpecs.row); ctx.restore()
-        const insetX = 8, insetY = 7
-        // MainScene.emptySlot: arco = altura interna, traço 1,5, padrão 6/5, #EA5F93 com alfa 179.
-        dashedRoundRect(ctx, { x: r.x + insetX, y: r.y + insetY, width: r.width - 2 * insetX, height: r.height - 2 * insetY }, r.height - 2 * insetY, [6, 5], `rgba(234,95,147,${179 / 255})`, 1.5)
-        const check = { x:r.x+r.height*.67-r.height*.55/2, y:r.y+r.height*.225, width:r.height*.55, height:r.height*.55 }
-        const heart = await this.image('heartOutlineSmall'); ctx.save(); ctx.globalAlpha=.82; await s.sprite('heartOutlineSmall',fitInside(heart,scaled(check,.8))); ctx.restore()
-        const x=r.x+r.height*1.25, shown=fit(ctx,'espaço livre',secondaryFont(24),r.x+r.width-r.height*.6-x)
-        draw(ctx, shown.text, shown.font, x, centeredBaseline(ctx,shown.font,r.y+r.height/2), PLACEHOLDER); continue
-      }
+      if (!task) { await this.emptySlot(ctx, s, r, 'espaço livre'); continue }
       const row = taskRect(r, task.done)
       await s.sprite(task.done ? 'done' : 'pending', row, SliceSpecs.row)
       const h = r.height, check = task.done ? 'checkMark' : 'check'
@@ -409,6 +407,29 @@ export class MainScene {
       if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.lineCap = 'round'; ctx.moveTo(textX, r.y + r.height / 2 + 1); ctx.lineTo(textX + width(ctx, text, fitted.font), r.y + r.height / 2 + 1); ctx.stroke() }
       ctx.restore()
       await this.item(ctx, s, 'close', closeRect(r), action('DELETE_TASK', task.id))
+    }
+  }
+
+  /** MainScene.emptySlot: a base da tarefa pendente esmaecida, tracejado e coração. */
+  private async emptySlot(ctx: CanvasRenderingContext2D, s: Surface, r: Rect, text: string): Promise<void> {
+    ctx.save(); ctx.globalAlpha = .55; await s.sprite('pending', r, SliceSpecs.row); ctx.restore()
+    const insetX = 8, insetY = 7
+    // Arco = altura interna, traço 1,5, padrão 6/5, #EA5F93 com alfa 179.
+    dashedRoundRect(ctx, { x: r.x + insetX, y: r.y + insetY, width: r.width - 2 * insetX, height: r.height - 2 * insetY }, r.height - 2 * insetY, [6, 5], `rgba(234,95,147,${179 / 255})`, 1.5)
+    const check = { x: r.x + r.height * .67 - r.height * .55 / 2, y: r.y + r.height * .225, width: r.height * .55, height: r.height * .55 }
+    const heart = await this.image('heartOutlineSmall')
+    ctx.save(); ctx.globalAlpha = .82; await s.sprite('heartOutlineSmall', fitInside(heart, scaled(check, .8))); ctx.restore()
+    const x = r.x + r.height * 1.25, shown = fit(ctx, text, secondaryFont(24), r.x + r.width - r.height * .6 - x)
+    draw(ctx, shown.text, shown.font, x, centeredBaseline(ctx, shown.font, r.y + r.height / 2), PLACEHOLDER)
+  }
+
+  private kit(ctx: CanvasRenderingContext2D, s: Surface): PlayerKit {
+    return {
+      ctx, s, view: this.view,
+      image: id => this.image(id),
+      focused: target => this.isFocused(target),
+      focusRing: (r, arc) => focusRing(ctx, r, arc),
+      emptySlot: (r, text) => this.emptySlot(ctx, s, r, text),
     }
   }
 
@@ -592,25 +613,6 @@ export class MainScene {
   }
 
   private async footer(ctx: CanvasRenderingContext2D, s: Surface, model: ScreenModel): Promise<void> {
-    const r = Layout.playerPill, pillGradient=ctx.createLinearGradient(0,r.y,0,r.y+r.height);pillGradient.addColorStop(0,'#f6ebff');pillGradient.addColorStop(1,'#e2d0f8')
-    rounded(ctx, r, r.height, pillGradient, '#7a3e9e', 2)
-    ctx.save();rounded(ctx,{x:r.x+4,y:r.y+4,width:r.width-8,height:r.height-8},r.height-8,'rgba(0,0,0,0)','rgba(255,255,255,.57)',1.3);ctx.restore()
-    for (const [id,rect] of [['playerPrevious',Layout.playerPrevious],['playerPause',Layout.playerPause],['playerNext',Layout.playerNext]] as const) {
-      const img=await this.image(id);await s.sprite(id,fitInside(img,rect))
-    }
-    const fr=Layout.footerMessage, footerGradient=ctx.createLinearGradient(0,fr.y,0,fr.y+fr.height);footerGradient.addColorStop(0,'#fffdfb');footerGradient.addColorStop(1,'#ffecea')
-    rounded(ctx,fr,fr.height,footerGradient,'#8e2a5c',2.4)
-    // MainScene.staticFooter: sem aviso nem evento, FooterRotation.EMPTY na cor de marcador.
-    const empty = !model.feedback.notice && !model.footerMessage
-    const msg = (model.feedback.notice || model.footerMessage || 'Nenhum evento ainda').replaceAll('✓','✔')
-    const fitted = fit(ctx, msg, bodyFont(23), Layout.footerMessage.width - 60)
-    ctx.save();ctx.beginPath();ctx.rect(fr.x+fr.height*.55,fr.y+3,fr.width-fr.height*1.1,fr.height-6);ctx.clip()
-    draw(ctx, fitted.text, fitted.font, fr.x + fr.height * .55, fr.y + fr.height * .62, model.feedback.notice && model.feedback.warning ? '#b02a4a' : empty ? PLACEHOLDER : INK);ctx.restore()
-    if (model.newAchievement) {
-      await s.sprite('buttonNew',Layout.newBadge)
-      centered(ctx,'NOVA!',displayFont(25),scaled(Layout.newBadge,.9),'#8a3a10')
-    }
-    await s.sprite('heartDetail',Layout.footerHeart)
+    await drawFooter(this.kit(ctx, s), model)
   }
 }
-

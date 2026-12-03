@@ -1,6 +1,6 @@
 import { contains, actionAt, hitTest, overTextField, taskIdAt, type Point } from './scene-hit'
 import { Layout } from './layout'
-import type { ScreenModel } from './screen-model'
+import { playerOf, playlistOpen, type ScreenModel } from './screen-model'
 import type { SceneView } from './scene-view'
 import { FIELD, FocusRing } from './widget/focus-ring'
 import { InteractionState } from './widget/interaction-state'
@@ -101,10 +101,15 @@ export class NotebookInteraction {
     this.pointerLeave()
   }
 
-  /** Roda sobre o painel central no Histórico; `rows` já em linhas. */
+  /** Roda: volume sobre o player, rolagem da playlist aberta ou do Histórico; `rows` já em linhas. */
   wheel(p: Point, rows: number): boolean {
-    if (this.host.model().mode !== 'HISTORY' || !contains(Layout.mainPanel, p) || !rows) return false
-    this.host.dispatch(action('SCROLL_HISTORY', String(rows)))
+    if (!rows) return false
+    const model = this.host.model()
+    if (playerOf(model).available && contains(Layout.playerPill, p)) this.host.dispatch(action('PLAYER_VOLUME', rows < 0 ? '+' : '-'))
+    else if (!contains(Layout.mainPanel, p)) return false
+    else if (playlistOpen(model)) this.host.dispatch(action('PLAYER_SCROLL', String(Math.sign(rows))))
+    else if (model.mode === 'HISTORY') this.host.dispatch(action('SCROLL_HISTORY', String(rows)))
+    else return false
     return true
   }
 
@@ -143,7 +148,10 @@ export class NotebookInteraction {
         }
         return true
       }
-      case 'Escape': this.focus.clear(); return true
+      case 'Escape':
+        if (!this.focus.current && playlistOpen(this.host.model())) this.host.dispatch(action('PLAYER_PANEL')) // Esc fecha a playlist
+        this.focus.clear()
+        return true
       case 'ArrowUp': return this.scrollHistory('-1')
       case 'ArrowDown': return this.scrollHistory('1')
       case 'PageUp': return this.scrollHistory(`-${HISTORY_ROWS}`)
@@ -156,8 +164,9 @@ export class NotebookInteraction {
 
   private scrollHistory(delta: string): boolean {
     this.focus.cancelPending()
-    if (this.host.model().mode !== 'HISTORY') return false
-    this.host.dispatch(action('SCROLL_HISTORY', delta))
+    const model = this.host.model(), list = playlistOpen(model) // com a playlist aberta, as setas rolam a playlist
+    if (!list && model.mode !== 'HISTORY') return false
+    this.host.dispatch(action(list ? 'PLAYER_SCROLL' : 'SCROLL_HISTORY', delta))
     return true
   }
 
@@ -173,7 +182,7 @@ export class NotebookInteraction {
   /** Hover tem prioridade; o foco em marcar ou excluir ativa a mesma linha pelo teclado. */
   marqueeTarget(): string | undefined {
     const model = this.host.model()
-    if (model.mode !== 'TASKS') return undefined
+    if (model.mode !== 'TASKS' || playlistOpen(model)) return undefined
     if (this.hoveredTaskId && model.tasks.some(task => task.id === this.hoveredTaskId)) return this.hoveredTaskId
     const current = this.focus.current
     return current?.type === 'TOGGLE_TASK' || current?.type === 'DELETE_TASK' ? current.key : undefined

@@ -1,3 +1,4 @@
+import type { FooterView } from './footer-rotation'
 import { InteractionState } from './widget/interaction-state'
 import { TextInput } from './widget/text-input'
 import type { UiAction } from './widget/ui-action'
@@ -11,6 +12,8 @@ export interface SceneView {
   readonly focus: UiAction | undefined
   /** Única tarefa cujo título longo pode se mover, e há quanto tempo (ms). */
   readonly marquee: { readonly taskId: string; readonly elapsed: number } | undefined
+  /** Alternância do rodapé neste instante; sem ela vale o aviso ou a última mensagem. */
+  readonly footer?: { readonly view: FooterView; readonly now: number; readonly moving: boolean }
 }
 
 /** Quadro em repouso: sem ponteiro, foco, texto ou letreiro. */

@@ -2,7 +2,7 @@ import type { AppCore } from '../../application/app-core'
 import type { ObserverKind } from '../../application/observer-preferences'
 import type { AchievementProgress } from '../../domain/achievement-progress'
 import { MILESTONES } from '../../domain/milestone'
-import type { AchievementTier, ObserverCardModel, PanelMode, ScreenModel } from '../screen-model'
+import type { AchievementTier, ObserverCardModel, PanelMode, PlayerModel, ScreenModel } from '../screen-model'
 import { hourOf } from './footer-messages'
 
 export const TASKS_PER_PAGE = 6
@@ -34,6 +34,7 @@ export interface AssemblerInput {
   readonly footer: string
   readonly historyOffset: number
   readonly taskPage: number
+  readonly player?: PlayerModel
   readonly time?: (instant: string) => string
 }
 
@@ -60,5 +61,6 @@ export function assembleScreen(app: AppCore, input: AssemblerInput): ScreenModel
     },
     feedback: input.feedback, historyOffset: input.historyOffset,
     taskPages: { current, count, totalTasks: all.length },
+    player: input.player,
   }
 }

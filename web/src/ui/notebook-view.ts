@@ -1,13 +1,20 @@
 import type { AppCore } from '../application/app-core'
+import { pickMusicFiles } from '../audio/file-picker'
+import type { AppAudio } from '../audio/open-audio'
 import { AppController } from './controller/app-controller'
+import { PlayerUi } from './controller/player-ui'
+import { loadFonts } from './fonts'
+import { FooterRotation, minimumVisibleMillis } from './footer-rotation'
 import { fitViewport, Layout, type Rect } from './layout'
 import { MainScene } from './main-scene'
 import { NotebookInteraction } from './notebook-interaction'
 import { createPaintCoalescer } from './paint-coalescer'
+import { footerOverflow } from './player-scene'
 import { taskTitleFit, truncatedTextAt, type Point } from './scene-hit'
 import { MARQUEE_DELAY_MS, marqueeStarted } from './scene-view'
 import type { ScreenModel } from './screen-model'
 import { SpriteCache } from './sprite-cache'
+import { prepareTextContext } from './text-painter'
 import { MAX_LENGTH, TextInput } from './widget/text-input'
 import { NEW_NOTE_ID } from './widget/ui-action'
 
@@ -24,7 +31,7 @@ export interface NotebookElements {
 }
 
 /** Liga o canvas, os dois <input> transparentes e o controlador: a parte DOM do NotebookCanvas. */
-export function mountNotebook(elements: NotebookElements, app: AppCore, onError: (error: unknown) => void): () => void {
+export function mountNotebook(elements: NotebookElements, app: AppCore, onError: (error: unknown) => void, audio?: AppAudio): () => void {
   const { root, canvas, taskField, noteField, announcer } = elements
   const input = new TextInput(), noteInput = new TextInput()
   const scene = new MainScene(new SpriteCache())
@@ -34,9 +41,20 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
   let frame = 0, animation = 0, disposed = false, blurring = false
   let caretTimer: ReturnType<typeof setInterval> | undefined
   let settleTimer: ReturnType<typeof setTimeout> | undefined, settling = false
+  const rotation = new FooterRotation()
+  let footerFrame = 0, footerMoving = false, footerSliding = false
+  let footerTimer: ReturnType<typeof setTimeout> | undefined
 
   let model: ScreenModel
-  const controller = new AppController(app, input, noteInput, () => changed())
+  const controller = new AppController(app, input, noteInput, () => changed(), { sfx: audio?.sfx })
+  const player = audio && new PlayerUi(audio.music, pickMusicFiles, (text, warning) => controller.notifyUser(text, warning))
+  if (player) controller.attachPlayer(player)
+  // O player avisa no meio das próprias mudanças: a tela reage logo depois.
+  const unsubscribe = audio?.music.onChange(() => queueMicrotask(() => {
+    if (disposed) return
+    player!.onMusicChanged()
+    changed()
+  }))
   model = controller.model()
   const interaction = new NotebookInteraction({
     model: () => model,
@@ -72,11 +90,39 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     painter.request(async () => {
       const settle = settling
       settling = false
-      await scene.paint(canvas, model, interaction.view(), undefined, settle)
-      if (settle) canvas.dataset.settled = 'true'
+      await loadFonts()
+      const footer = rotate(performance.now())
+      await scene.paint(canvas, model, { ...interaction.view(), footer }, undefined, settle)
+      if (settle && !footer.view.previous) canvas.dataset.settled = 'true' // no meio da troca ainda não é o repouso
       if (!painter.hasPending()) canvas.dataset.ready = 'true'
       animate()
+      scheduleFooter(footer.moving)
     })
+  }
+
+  /** Alternância do rodapé neste instante; uma linha longa fica o bastante para o letreiro completar. */
+  function rotate(now: number) {
+    measure.setTransform(1, 0, 0, 1, 0, 0)
+    prepareTextContext(measure)
+    const update = () => rotation.update(now, model, undefined, minimumVisibleMillis(footerOverflow(measure, rotation.shownLine())))
+    update()
+    const view = update() // a linha pode ter acabado de mudar: a duração é a dela
+    const moving = rotation.animating(now)
+    const sliding = view.previous !== undefined
+    // Terminada a troca ou o letreiro, o quadro volta a ser refeito sem recortes.
+    if ((footerSliding && !sliding) || (footerMoving && !moving)) scheduleSettle()
+    footerMoving = moving; footerSliding = sliding
+    return { view, now, moving }
+  }
+
+  /** Quadros contínuos durante a troca ou o letreiro; tocando, acorda na próxima alternância. */
+  function scheduleFooter(moving: boolean): void {
+    cancelAnimationFrame(footerFrame)
+    clearTimeout(footerTimer)
+    if (disposed) return
+    const wait = rotation.untilSwitch(performance.now())
+    if (moving) footerFrame = requestAnimationFrame(render)
+    else if (wait !== undefined) footerTimer = setTimeout(paint, wait)
   }
 
   /** Quadros contínuos só enquanto há um título cortado em movimento. */
@@ -237,7 +283,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
   }
 
   window.addEventListener('beforeunload', event => {
-    if (app.lastSaveError() || app.lastSettingsSaveError() || app.notes.lastSaveError()) event.preventDefault()
+    if (app.lastSaveError() || app.lastSettingsSaveError() || app.notes.lastSaveError() || audio?.music.saveFailed()) event.preventDefault()
   }, { signal })
 
   const resized = () => { syncFields(); paint() }
@@ -254,6 +300,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
 
   return () => {
     disposed = true
+    unsubscribe?.()
     listeners.abort()
     observer.disconnect()
     clearInterval(caretTimer)
@@ -261,5 +308,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     cancelAnimationFrame(frame)
     cancelAnimationFrame(animation)
     clearTimeout(animation)
+    cancelAnimationFrame(footerFrame)
+    clearTimeout(footerTimer)
   }
 }

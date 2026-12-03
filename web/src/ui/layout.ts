@@ -21,6 +21,7 @@ export const Layout = {
   achievementLabel: mock(1245, 564, 1440, 630), playerPill: mock(144, 680, 320, 734),
   footerMessage: mock(351, 680, 1212, 734),
   playerPrevious: mock(151, 684, 197, 730), playerPause: mock(209, 684, 255, 730), playerNext: mock(267, 684, 313, 730),
+  addMusic: mock(823, 184, 938, 224),
   footerHeart: mock(1437, 690, 1475, 724), newBadge: mock(1222.55, 674.49, 1414.15, 738.01),
   row(index: number): Rect {
     const top = [231, 298, 366, 433, 505, 572][index]

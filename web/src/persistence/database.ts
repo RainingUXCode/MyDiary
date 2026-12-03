@@ -10,6 +10,14 @@ export interface DatabasePort {
   transaction<T>(operation: (tx: DatabaseTransaction) => T): Promise<T>
 }
 
+/** Cópias das músicas adicionadas (banco versão 2), por caminho da faixa. */
+export interface TrackStorePort {
+  putTrack(path: string, file: Blob): Promise<void>
+  getTrack(path: string): Promise<Blob | undefined>
+  deleteTrack(path: string): Promise<void>
+  trackPaths(): Promise<readonly string[]>
+}
+
 export interface DatabaseTransaction {
   get(key: string): Promise<RecordValue | undefined>
   put(key: string, value: RecordValue): void
@@ -19,9 +27,10 @@ export interface DatabaseTransaction {
 
 const DB_NAME = 'mydiary'
 const STORE_NAME = 'documents'
-const DB_VERSION = 1
+const TRACK_STORE = 'tracks'
+const DB_VERSION = 2
 
-export class IndexedDbDatabase implements DatabasePort {
+export class IndexedDbDatabase implements DatabasePort, TrackStorePort {
   private opening?: Promise<IDBDatabase>
 
   async close(): Promise<void> {
@@ -36,7 +45,10 @@ export class IndexedDbDatabase implements DatabasePort {
     const opening = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION)
       request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains(STORE_NAME)) request.result.createObjectStore(STORE_NAME)
+        // Só cria o que falta: os dados da versão 1 ficam como estão.
+        for (const name of [STORE_NAME, TRACK_STORE]) {
+          if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name)
+        }
       }
       request.onsuccess = () => {
         const db = request.result
@@ -49,6 +61,22 @@ export class IndexedDbDatabase implements DatabasePort {
     this.opening = opening
     return opening
   }
+
+  private async tracks<T>(mode: IDBTransactionMode, request: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const db = await this.open()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(TRACK_STORE, mode)
+      const pending = request(tx.objectStore(TRACK_STORE))
+      tx.oncomplete = () => resolve(pending.result)
+      tx.onerror = () => reject(normalizePersistenceError(tx.error))
+      tx.onabort = () => reject(normalizePersistenceError(tx.error))
+    })
+  }
+
+  async putTrack(path: string, file: Blob): Promise<void> { await this.tracks('readwrite', store => store.put(file, path)) }
+  getTrack(path: string): Promise<Blob | undefined> { return this.tracks('readonly', store => store.get(path) as IDBRequest<Blob | undefined>) }
+  async deleteTrack(path: string): Promise<void> { await this.tracks('readwrite', store => store.delete(path)) }
+  async trackPaths(): Promise<readonly string[]> { return (await this.tracks('readonly', store => store.getAllKeys())).map(String) }
 
   async get<T>(key: string): Promise<StoredRecord<T> | undefined> {
     const db = await this.open()
@@ -121,8 +149,13 @@ export class IndexedDbDatabase implements DatabasePort {
   }
 }
 
-export class MemoryDatabase implements DatabasePort {
+export class MemoryDatabase implements DatabasePort, TrackStorePort {
   private readonly values = new Map<string, RecordValue>()
+  private readonly files = new Map<string, Blob>()
+  async putTrack(path: string, file: Blob): Promise<void> { this.files.set(path, file) }
+  async getTrack(path: string): Promise<Blob | undefined> { return this.files.get(path) }
+  async deleteTrack(path: string): Promise<void> { this.files.delete(path) }
+  async trackPaths(): Promise<readonly string[]> { return [...this.files.keys()] }
   private queue: Promise<unknown> = Promise.resolve()
   async get<T>(key: string): Promise<StoredRecord<T> | undefined> {
     const value = this.values.get(key)

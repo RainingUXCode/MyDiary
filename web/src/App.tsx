@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppCore } from './application/app-core'
 import { BrowserIdGenerator, SystemClock } from './application/ports'
+import { openAudio, type AppAudio } from './audio/open-audio'
 import { IndexedDbDatabase } from './persistence/database'
 import type { ScreenModel } from './ui/screen-model'
 import { MainScene } from './ui/main-scene'
@@ -12,15 +13,22 @@ const visualIds = new Set(['tasks-notes-max', 'observers-notes-max', 'history-no
 
 const describe = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-let core: Promise<AppCore> | undefined
+interface Opened { readonly app: AppCore; readonly audio: AppAudio | undefined }
+
+let opened: Promise<Opened> | undefined
 /** Um único núcleo por página (o StrictMode monta os efeitos duas vezes). */
-function openCore(): Promise<AppCore> {
-  core ??= AppCore.open({ database: new IndexedDbDatabase(), ids: new BrowserIdGenerator(), clock: new SystemClock() }).then(app => {
+function openApp(): Promise<Opened> {
+  opened ??= (async () => {
+    const database = new IndexedDbDatabase(), clock = new SystemClock()
+    const app = await AppCore.open({ database, ids: new BrowserIdGenerator(), clock })
+    // O player é opcional: se falhar, o caderno funciona sem som.
+    const audio = await openAudio(database, () => clock.instant()).catch((error: unknown) => { console.warn('áudio indisponível', error); return undefined })
     // MainWindow.showStartupMessages: avisos da partida num diálogo.
-    if (app.startupMessages.length) window.alert(app.startupMessages.join('\n\n'))
-    return app
-  })
-  return core
+    const messages = [...app.startupMessages, ...audio?.startupMessages ?? []]
+    if (messages.length) window.alert(messages.join('\n\n'))
+    return { app, audio }
+  })()
+  return opened
 }
 
 /** O app: canvas, os campos transparentes e o aviso para leitores de tela. */
@@ -34,11 +42,11 @@ function Notebook() {
 
   useEffect(() => {
     let unmount: (() => void) | undefined, cancelled = false
-    openCore().then(app => {
+    openApp().then(({ app, audio }) => {
       if (cancelled) return
       unmount = mountNotebook({
         root: root.current!, canvas: canvas.current!, taskField: taskField.current!, noteField: noteField.current!, announcer: announcer.current!,
-      }, app, e => setError(describe(e)))
+      }, app, e => setError(describe(e)), audio)
     }).catch(e => setError(describe(e)))
     return () => { cancelled = true; unmount?.() }
   }, [])

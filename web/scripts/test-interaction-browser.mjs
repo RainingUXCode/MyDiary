@@ -58,21 +58,28 @@ try {
   const mode = () => page.getAttribute('main', 'data-render-state')
   const notice = (target = page) => target.textContent('p[aria-live]')
 
-  // Hashes do canvas durante mais de um ciclo do cursor (aceso e apagado).
-  const hashes = async () => {
+  // Hashes do canvas durante mais de um ciclo do cursor (aceso e apagado). Com um letreiro correndo no
+  // rodapé, a área dele (y ≥ 610) fica de fora: ela nunca está em repouso.
+  const hashes = async (withoutFooter = false) => {
     const seen = new Set()
     for (let i = 0; i < 9; i++) {
-      seen.add(createHash('sha256').update(await page.evaluate(() => document.querySelector('canvas').toDataURL())).digest('hex').slice(0, 16))
+      seen.add(createHash('sha256').update(await page.evaluate(crop => {
+        const canvas = document.querySelector('canvas')
+        if (!crop) return canvas.toDataURL()
+        const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: 610 })
+        copy.getContext('2d').drawImage(canvas, 0, 0)
+        return copy.toDataURL()
+      }, withoutFooter)).digest('hex').slice(0, 16))
       await page.waitForTimeout(140)
     }
     return [...seen].sort()
   }
   let compared = 0
-  const sameAsFullRepaint = async name => {
-    const partial = await hashes()
+  const sameAsFullRepaint = async (name, withoutFooter = false) => {
+    const partial = await hashes(withoutFooter)
     await page.setViewportSize({ ...size, width: size.width + 1 }); await ready(page)
     await page.setViewportSize(size); await ready(page)
-    equal(partial, await hashes(), `redesenho parcial diferente da repintura completa (${name})`)
+    equal(partial, await hashes(withoutFooter), `redesenho parcial diferente da repintura completa (${name})`)
     compared++
   }
 
@@ -156,9 +163,9 @@ try {
   await click(Layout.logo)
   await hover(longRow)
   equal(await page.getAttribute('canvas', 'title'), long, 'tooltip do título cortado')
-  const moving = await hashes(); await page.waitForTimeout(700)
-  check((await hashes()).some(h => !moving.includes(h)), 'o letreiro deveria se mover')
-  await page.mouse.move(5, 5); await ready(page); await sameAsFullRepaint('depois do letreiro')
+  const moving = await hashes(true); await page.waitForTimeout(700)
+  check((await hashes(true)).some(h => !moving.includes(h)), 'o letreiro deveria se mover')
+  await page.mouse.move(5, 5); await ready(page); await sameAsFullRepaint('depois do letreiro', true) // o rodapé anuncia o título longo e também corre
 
   // Recarregar: tudo permanece.
   const before = { state: await stored('state'), notes: await notes(), settings: await stored('settings') }

@@ -1,6 +1,6 @@
 import { bodyFont } from './fonts'
 import { Layout, type Rect } from './layout'
-import type { ScreenModel } from './screen-model'
+import { PANEL_ROWS, playerOf, playlistOpen, type PlayerModel, type ScreenModel } from './screen-model'
 import { fitEllipsis } from './text-painter'
 import { canAddNote } from './widget/focus-ring'
 import { action, NEW_NOTE_ID, type ButtonId, type UiAction } from './widget/ui-action'
@@ -42,7 +42,68 @@ export const taskTitleMax = (row: Rect): number => row.x + row.width - row.heigh
 export const taskTitleFit = (ctx: CanvasRenderingContext2D, title: string, row: Rect) =>
   fitEllipsis(ctx, title, bodyFont(26), taskTitleMax(row), .94)
 
+/* Painel da playlist: linhas 0 a 3 são faixas, a 4 é a música e a 5 os efeitos. */
+export const CONTROL_ROW = 4, SFX_ROW = 5
+
+const shifted = (r: Rect, dx: number): Rect => ({ ...r, x: r.x + dx })
+export const playlistDownRect = (slot: number): Rect => { const c = closeRect(Layout.row(slot)); return shifted(c, -c.width * 1.4) }
+export const playlistUpRect = (slot: number): Rect => { const c = closeRect(Layout.row(slot)); return shifted(c, -c.width * 2.8) }
+export const addMusicRect = (): Rect => Layout.addMusic
+
+/* Mesma grade nas duas linhas de áudio: botão, indicador, menos, barra e mais. */
+export function audioToggleRect(rowIndex: number): Rect {
+  const r = Layout.row(rowIndex), height = Layout.row(CONTROL_ROW).height * .72
+  return { x: r.x + 2, y: r.y + r.height / 2 - height / 2, width: r.width * .27, height }
+}
+const audioSquare = (rowIndex: number, x: (r: Rect, size: number) => number): Rect => {
+  const r = Layout.row(rowIndex), size = Layout.row(CONTROL_ROW).height * .56
+  return { x: x(r, size), y: r.y + r.height / 2 - size / 2, width: size, height: size }
+}
+export const audioMinusRect = (rowIndex: number): Rect => audioSquare(rowIndex, r => r.x + r.width * .52)
+export const audioPlusRect = (rowIndex: number): Rect => audioSquare(rowIndex, (r, size) => r.x + r.width - size - 4)
+export function audioBarRect(rowIndex: number): Rect {
+  const minus = audioMinusRect(rowIndex), x = minus.x + minus.width + 10
+  return { x, y: minus.y + minus.height / 2 - 6, width: audioPlusRect(rowIndex).x - 10 - x, height: 12 }
+}
+export function audioVolumeLabelRect(rowIndex: number): Rect {
+  const toggle = audioToggleRect(rowIndex), row = Layout.row(rowIndex), x = toggle.x + toggle.width + 6
+  return { x, y: row.y, width: audioMinusRect(rowIndex).x - toggle.x - toggle.width - 10, height: row.height }
+}
+
+/** Clique numa barra de volume: passos de 5%. */
+function barValue(p: Point, bar: Rect): string {
+  const value = Math.round((p.x - bar.x) / bar.width * 20) / 20
+  return `set:${Math.max(0, Math.min(1, value)).toFixed(2)}`
+}
+
+function playlistActionAt(p: Point, player: PlayerModel): UiAction | undefined {
+  for (const [slot, row] of player.rows.slice(player.panelOffset, player.panelOffset + PANEL_ROWS).entries()) {
+    if (contains(grow(closeRect(Layout.row(slot)), 4), p)) return action('PLAYER_REMOVE', row.path)
+    if (contains(grow(playlistDownRect(slot), 4), p)) return action('PLAYER_DOWN', row.path)
+    if (contains(grow(playlistUpRect(slot), 4), p)) return action('PLAYER_UP', row.path)
+    if (contains(Layout.row(slot), p)) return action('PLAYER_PLAY', row.path)
+  }
+  if (contains(audioToggleRect(CONTROL_ROW), p)) return action('PLAYER_REPEAT')
+  if (contains(grow(audioMinusRect(CONTROL_ROW), 4), p)) return action('PLAYER_VOLUME', '-')
+  if (contains(grow(audioPlusRect(CONTROL_ROW), 4), p)) return action('PLAYER_VOLUME', '+')
+  if (contains(grow(audioBarRect(CONTROL_ROW), 8), p)) return action('PLAYER_VOLUME', barValue(p, audioBarRect(CONTROL_ROW)))
+  if (contains(audioToggleRect(SFX_ROW), p)) return action('SFX_TOGGLE')
+  if (!player.sfxEnabled) return undefined
+  if (contains(grow(audioMinusRect(SFX_ROW), 4), p)) return action('SFX_VOLUME', '-')
+  if (contains(grow(audioPlusRect(SFX_ROW), 4), p)) return action('SFX_VOLUME', '+')
+  if (contains(grow(audioBarRect(SFX_ROW), 8), p)) return action('SFX_VOLUME', barValue(p, audioBarRect(SFX_ROW)))
+  return undefined
+}
+
 export function hitTest(p: Point, m: ScreenModel): ButtonId | undefined {
+  const player = playerOf(m)
+  if (player.available) {
+    if (contains(Layout.playerPrevious, p)) return 'PLAYER_PREVIOUS'
+    if (contains(Layout.playerPause, p)) return 'PLAYER_TOGGLE'
+    if (contains(Layout.playerNext, p)) return 'PLAYER_NEXT'
+    if (contains(Layout.newBadge, p)) return 'PLAYER_PANEL'
+    if (player.panelOpen && contains(Layout.addMusic, p)) return 'PLAYER_ADD'
+  }
   if (contains(Layout.navList, p)) return 'NAV_LIST'
   if (contains(Layout.navAlerts, p)) return 'NAV_ALERTS'
   if (contains(Layout.navRecord, p)) return 'NAV_RECORD'
@@ -70,6 +131,8 @@ export function noteActionAt(p: Point, m: ScreenModel): UiAction | undefined {
 export function actionAt(p: Point, m: ScreenModel): UiAction | undefined {
   const button = hitTest(p, m)
   if (button) return action(button)
+  // A playlist cobre o painel central.
+  if (playlistOpen(m) && contains(Layout.mainPanel, p)) return playlistActionAt(p, playerOf(m))
   const note = noteActionAt(p, m)
   if (note) return note
   if (m.mode === 'TASKS') {
@@ -89,7 +152,7 @@ export const overTextField = (p: Point): boolean => contains(Layout.textField, p
 
 /** A linha inteira conta (letreiro). */
 export function taskIdAt(p: Point, m: ScreenModel): string | undefined {
-  if (m.mode !== 'TASKS') return undefined
+  if (m.mode !== 'TASKS' || playlistOpen(m)) return undefined
   return m.tasks.slice(0, 6).find((_task, i) => contains(Layout.row(i), p))?.id
 }
 
@@ -99,7 +162,7 @@ export function truncatedTextAt(ctx: CanvasRenderingContext2D, p: Point, m: Scre
     const card = Layout.noteRect(i)
     if (contains(card, p) && fitEllipsis(ctx, note.text, bodyFont(18), card.width - 39, 1).truncated) return note.text
   }
-  if (m.mode !== 'TASKS') return undefined
+  if (m.mode !== 'TASKS' || playlistOpen(m)) return undefined
   for (const [i, task] of m.tasks.slice(0, 6).entries()) {
     const row = Layout.row(i)
     if (contains(row, p)) return taskTitleFit(ctx, task.title, row).truncated ? task.title : undefined

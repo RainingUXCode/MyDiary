@@ -111,7 +111,7 @@ export class DocumentRepository {
   private readonly database: DatabasePort
   private readonly now: () => string
   constructor(database: DatabasePort, now: () => string) { this.database = database; this.now = now }
-  async load<T>(key: 'state' | 'settings' | 'notes', decode: (value: unknown) => T, fresh: T): Promise<LoadedDocument<T>> {
+  async load<T>(key: 'state' | 'settings' | 'notes' | 'music' | 'sfx-settings', decode: (value: unknown) => T, fresh: T): Promise<LoadedDocument<T>> {
     let record: StoredRecord<unknown> | undefined
     record = await this.database.get(key)
     if (!record) return { value: fresh, revision: 0, fresh: true }
