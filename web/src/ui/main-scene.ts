@@ -4,7 +4,7 @@ import { Layout, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './layout'
 import type { Rect } from './layout'
 import type { ScreenModel } from './screen-model'
 import { SpriteCache } from './sprite-cache'
-import { centerBaseline, centered, draw, ellipsize, fit, fitEllipsis, prepareTextContext, visualBounds, width } from './text-painter'
+import { centerBaseline, centered, draw, ellipsize, fit, fitEllipsis, prepareTextContext, visualBounds, visualCenterBaseline, width } from './text-painter'
 import { SliceSpecs } from './slice-spec'
 import { Surface } from './surface'
 
@@ -40,6 +40,20 @@ const proceduralHeart = (ctx: CanvasRenderingContext2D, cx: number, cy: number, 
   }
   ctx.closePath(); ctx.fillStyle = color; ctx.fill()
 }
+/** ProceduralArt.sparkle: losango de quatro curvas quadráticas. */
+const sparkle = (ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, color: string): void => {
+  const k = radius * 0.22
+  ctx.beginPath(); ctx.moveTo(cx, cy - radius)
+  ctx.quadraticCurveTo(cx + k, cy - k, cx + radius, cy); ctx.quadraticCurveTo(cx + k, cy + k, cx, cy + radius)
+  ctx.quadraticCurveTo(cx - k, cy + k, cx - radius, cy); ctx.quadraticCurveTo(cx - k, cy - k, cx, cy - radius)
+  ctx.fillStyle = color; ctx.fill()
+}
+/** ProceduralArt.sparkleCluster. */
+const sparkleCluster = (ctx: CanvasRenderingContext2D, cx: number, cy: number): void => {
+  sparkle(ctx, cx, cy, 13, '#ffd64d'); sparkle(ctx, cx + 12, cy - 12, 7, '#ffe48a')
+}
+/** Contorno do título das faixas em MainScene.ribbon: branco com alfa 200. */
+const RIBBON_OUTLINE = `rgba(255,255,255,${200 / 255})`
 const noteShadowCache = new Map<string, HTMLCanvasElement | OffscreenCanvas>()
 const noteShadow = (width: number, height: number): HTMLCanvasElement | OffscreenCanvas => {
   const key = `${Math.ceil(width)}x${Math.ceil(height)}`
@@ -127,9 +141,10 @@ export class MainScene {
     // A superfície do campo é estática; foco, edição, cursor e texto digitado pertencem à etapa de interação.
     ctx.save(); ctx.strokeStyle = '#a75a80'; ctx.lineWidth = 3; ctx.lineCap = 'round'
     ctx.beginPath(); ctx.moveTo(field.x + 29, field.y + h * .7); ctx.lineTo(field.x + 48, field.y + h * .32); ctx.stroke(); ctx.restore()
-    const hint = model.feedback.placeholder || 'Escreva uma nova tarefa...'
-    draw(ctx, fit(ctx, hint, secondaryFont(25), field.width - h * 2).text, secondaryFont(25), field.x + h * 1.25,
-      centeredBaseline(ctx,secondaryFont(25),field.y+h/2), model.feedback.fieldHighlight ? '#b02a4a' : PLACEHOLDER)
+    // MainScene.textField: x = r.x + 1,25h; largura até r.maxX − 0,7h; baseline pelo centro visual do texto.
+    const hint = model.feedback.placeholder || 'Escreva uma nova tarefa...', hintX = field.x + h * 1.25
+    const hintFont = fit(ctx, hint, secondaryFont(25), field.x + field.width - h * .7 - hintX).font
+    draw(ctx, hint, hintFont, hintX, visualCenterBaseline(ctx, hint, hintFont, field.y + h / 2), model.feedback.fieldHighlight ? '#b02a4a' : PLACEHOLDER)
     const add = await this.image('buttonAdd'), visual = fitInside(add, Layout.add)
     await s.sprite('buttonAdd', visual)
     centered(ctx, '+ ADD', displayFont(32), moved(scaled(visual, .86), 0, 3), '#fff', '#a0205a', 5)
@@ -137,18 +152,25 @@ export class MainScene {
 
   private async mainPanel(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     this.panel(ctx, Layout.mainPanel, false)
-    const ribbon = m.mode === 'OBSERVERS' ? Layout.mainRibbonWide : Layout.mainRibbon
-    await s.sprite('titlePink', ribbon)
-    centered(ctx, m.mode === 'TASKS' ? 'Tarefas' : m.mode === 'OBSERVERS' ? 'Observadores' : 'Histórico', displayFont(31),
-      { x: ribbon.x + ribbon.width * .16, y: ribbon.y + ribbon.height * .27, width: ribbon.width * .68, height: ribbon.height * .55 }, '#b8205f', 'rgba(255,255,255,.78)', 5)
+    await this.ribbon(ctx, s, 'titlePink', m.mode === 'OBSERVERS' ? Layout.mainRibbonWide : Layout.mainRibbon,
+      m.mode === 'TASKS' ? 'Tarefas' : m.mode === 'OBSERVERS' ? 'Observadores' : 'Histórico', '#b8205f')
     if (m.mode === 'TASKS') await this.tasks(ctx, s, m)
     if (m.mode === 'OBSERVERS') await this.observers(ctx, s, m)
     if (m.mode === 'HISTORY') await this.history(ctx, s, m)
   }
 
+  /** MainScene.ribbon: área útil sem as pontas, altura e tamanho por título, contorno branco α=200. */
+  private async ribbon(ctx: CanvasRenderingContext2D, s: Surface, asset: AssetId, r: Rect, title: string, color: string): Promise<void> {
+    await s.sprite(asset, r)
+    const playlistTitle = title === 'Playlist', accentedTitle = title === 'Histórico'
+    const box = { x: r.x + r.width * .16, y: r.y + r.height * (playlistTitle ? .24 : accentedTitle ? .30 : .27), width: r.width * .68, height: r.height * .55 }
+    const size = title.length > 10 ? 29 : playlistTitle ? 28 : accentedTitle ? 28 : 31
+    centered(ctx, title, displayFont(size), box, color, RIBBON_OUTLINE, 5)
+  }
+
   private async tasks(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     await s.sprite('badgeCloud', Layout.mainBadge)
-    centered(ctx, `${m.taskPages.current + 1}/${m.taskPages.count}`, displayFont(28), scaled(Layout.mainBadge, .88), '#8a4a10')
+    centered(ctx, `${m.taskPages.current + 1}/${m.taskPages.count}`, displayFont(28), moved(scaled(Layout.mainBadge, .88), 0, 3), '#8a4a10')
     for (let i = 0; i < 6; i++) {
       const r = Layout.row(i), task = m.tasks[i]
       if (!task) {
@@ -171,7 +193,7 @@ export class MainScene {
       const fitted = fitEllipsis(ctx, task.title, bodyFont(26), max, .94)
       ctx.save(); ctx.beginPath(); ctx.rect(x, r.y + 3, max, r.height - 6); ctx.clip()
       draw(ctx, fitted.text, fitted.font, x, centeredBaseline(ctx,fitted.font,r.y+r.height/2), task.done ? '#c27a9c' : INK)
-      if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x, r.y + r.height * .58); ctx.lineTo(x + width(ctx, fitted.text, fitted.font), r.y + r.height * .58); ctx.stroke() }
+      if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.lineCap = 'round'; ctx.moveTo(x, r.y + r.height / 2 + 1); ctx.lineTo(x + width(ctx, fitted.text, fitted.font), r.y + r.height / 2 + 1); ctx.stroke() }
       ctx.restore(); await s.sprite('close', close)
     }
   }
@@ -205,7 +227,7 @@ export class MainScene {
       const r = Layout.row(i), item = m.history[m.historyOffset + i]!
       await s.sprite('pending', r, SliceSpecs.row)
       const pill = { x: r.x + r.height * .35, y: r.y + r.height * .24, width: r.height * 1.45, height: r.height * .52 }
-      rounded(ctx, pill, 10, '#fff0d8', '#e29a4a', 1.5)
+      rounded(ctx, pill, pill.height / 2, '#fff0d8', '#e29a4a', 1.8)
       centered(ctx, item.time, bodyFont(18), pill, '#8a4a10')
       const x = pill.x + pill.width + r.height * .35, max = r.x + r.width - x - r.height * .4
       const text = fit(ctx, item.text, bodyFont(22), max)
@@ -224,14 +246,14 @@ export class MainScene {
 
   private async summary(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     this.panel(ctx, Layout.summaryPanel, true)
-    await s.sprite('titlePurple', Layout.summaryRibbon)
-    centered(ctx, 'Resumo', displayFont(31), { x: Layout.summaryRibbon.x + 32, y: Layout.summaryRibbon.y + 16, width: Layout.summaryRibbon.width - 64, height: Layout.summaryRibbon.height * .55 }, '#5a2d8e', '#fff', 5)
+    await this.ribbon(ctx, s, 'titlePurple', Layout.summaryRibbon, 'Resumo', '#5a2d8e')
     const heartImg = await this.image('summaryHeart'); await s.sprite('summaryHeart', fitInside(heartImg, Layout.summaryHeart))
     const v = m.views
     centered(ctx, v.counterOn ? `${v.done} de ${v.total}` : '–', displayFont(28), { x: Layout.summaryHeart.x, y: Layout.summaryHeart.y + Layout.summaryHeart.height * .26, width: Layout.summaryHeart.width, height: Layout.summaryHeart.height * .5 }, '#fff', '#d8387a', 6)
     const summaryFont=bodyFont(26)
     draw(ctx, 'tarefas', summaryFont, Layout.summaryText.x, centeredBaseline(ctx,summaryFont,Layout.summaryText.y+Layout.summaryText.height*.28), INK)
     draw(ctx, 'concluídas', summaryFont, Layout.summaryText.x, centeredBaseline(ctx,summaryFont,Layout.summaryText.y+Layout.summaryText.height*.74), INK)
+    sparkleCluster(ctx, Layout.summaryText.x + width(ctx, 'concluídas', summaryFont) + 26, Layout.summaryText.y + Layout.summaryText.height / 2 + 6)
     const fraction = !v.counterOn || v.total === 0 ? 0 : v.done / v.total, b = Layout.progressBar
     ctx.save(); ctx.beginPath(); ctx.roundRect(b.x,b.y,b.width,b.height,b.height); ctx.fillStyle='#ffeae6'; ctx.fill()
     if (fraction > 0) {
@@ -242,6 +264,11 @@ export class MainScene {
       ctx.restore()
     }
     ctx.beginPath();ctx.roundRect(b.x,b.y,b.width,b.height,b.height);ctx.strokeStyle='#8e2a5c';ctx.lineWidth=2.6;ctx.stroke();ctx.restore()
+    if (fraction > 0) {
+      // Estrela da barra: Asset.TINY_STAR em 40×38, centrada na ponta do preenchimento.
+      const sx = b.x + Math.max(b.height * .9, b.width * fraction) - b.height * .25
+      await s.sprite('tinyStar', { x: sx - 20, y: b.y + b.height / 2 - 20, width: 40, height: 38 })
+    }
     await this.notes(ctx, m)
     const tier = await this.image(assetForTier[m.achievementTier]), at = Layout.achievementTile
     const mw = m.achievementTier === 'MAX' ? at.width * 1.2 : at.width * 1.6
@@ -265,8 +292,11 @@ export class MainScene {
       ctx.save();ctx.beginPath();ctx.rect(card.x+card.width/2-13,card.y-4.5,26,9);ctx.clip()
       ctx.strokeStyle=borders[i%3]!;ctx.globalAlpha=110/255;ctx.lineWidth=1;ctx.lineCap='round';ctx.lineJoin='round'
       for(let x=card.x+card.width/2-13-9;x<card.x+card.width/2+13;x+=6){ctx.beginPath();ctx.moveTo(x,card.y-4.5);ctx.lineTo(x+9,card.y+4.5);ctx.stroke()}ctx.restore()
-      const shown = ellipsize(ctx, item.text, bodyFont(17), card.width - 18)
-      centered(ctx, shown, bodyFont(17), { ...card, x: card.x + 5, width: card.width - 10 }, INK); ctx.restore()
+      // MainScene.littleNotes: texto em textX = x+9, largura w−18, centrado na largura e pelo centro visual (centerY+1).
+      const noteFont = bodyFont(17), textX = card.x + 9, max = card.width - 18
+      const shown = ellipsize(ctx, item.text, noteFont, max), drawX = textX + (max - width(ctx, shown, noteFont)) / 2
+      ctx.save(); ctx.beginPath(); ctx.rect(textX, card.y + 3, max, card.height - 6); ctx.clip()
+      draw(ctx, shown, noteFont, drawX, visualCenterBaseline(ctx, shown, noteFont, card.y + card.height / 2 + 1), INK); ctx.restore(); ctx.restore()
     })
     const label = Layout.notesLabel, achievement = Layout.achievementLabel
     const centerTitle = achievement.y + achievement.height * .25, centerSubtitle = achievement.y + achievement.height * .75

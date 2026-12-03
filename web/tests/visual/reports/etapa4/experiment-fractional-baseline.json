@@ -1,0 +1,446 @@
+{
+  "method": "Inclinação skewY ε=1e-3 com pivô na origem de cada glifo (fillText/strokeText em (0,0) com setTransform(base·translate(x,baseline)·[1,ε,0,1])). Experimento temporário, revertido.",
+  "sizes": {
+    "1397x742": {
+      "ink": {
+        "top": {
+          "base": {
+            "mean": 0.205,
+            "p95": 1,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.096,
+            "p95": 1,
+            "max": 1
+          }
+        },
+        "bottom": {
+          "base": {
+            "mean": 0.224,
+            "p95": 1,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.205,
+            "p95": 1,
+            "max": 1
+          }
+        },
+        "left": {
+          "base": {
+            "mean": 0.167,
+            "p95": 1,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.167,
+            "p95": 1,
+            "max": 1
+          }
+        },
+        "right": {
+          "base": {
+            "mean": 0.167,
+            "p95": 1,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.167,
+            "p95": 1,
+            "max": 1
+          }
+        }
+      },
+      "textRegionsMean": {
+        "base": 6.9,
+        "experimento": 5.504
+      },
+      "worse": [
+        {
+          "state": "tasks-notes-max",
+          "name": "nav-list-label",
+          "base": 12.84,
+          "experimento": 14.44
+        },
+        {
+          "state": "tasks-notes-max",
+          "name": "nav-alerts-label",
+          "base": 16.74,
+          "experimento": 17.41
+        },
+        {
+          "state": "tasks-notes-max",
+          "name": "nav-record-label",
+          "base": 22.12,
+          "experimento": 23.33
+        },
+        {
+          "state": "tasks-notes-max",
+          "name": "input-placeholder",
+          "base": 3.82,
+          "experimento": 4.36
+        },
+        {
+          "state": "observers-notes-max",
+          "name": "nav-list-label",
+          "base": 12.84,
+          "experimento": 14.44
+        },
+        {
+          "state": "observers-notes-max",
+          "name": "nav-alerts-label",
+          "base": 16.74,
+          "experimento": 17.41
+        },
+        {
+          "state": "observers-notes-max",
+          "name": "nav-record-label",
+          "base": 22.12,
+          "experimento": 23.33
+        },
+        {
+          "state": "observers-notes-max",
+          "name": "input-placeholder",
+          "base": 3.82,
+          "experimento": 4.36
+        },
+        {
+          "state": "history-notes-max",
+          "name": "nav-list-label",
+          "base": 12.84,
+          "experimento": 14.44
+        },
+        {
+          "state": "history-notes-max",
+          "name": "nav-alerts-label",
+          "base": 16.74,
+          "experimento": 17.41
+        },
+        {
+          "state": "history-notes-max",
+          "name": "nav-record-label",
+          "base": 22.12,
+          "experimento": 23.33
+        },
+        {
+          "state": "history-notes-max",
+          "name": "input-placeholder",
+          "base": 3.82,
+          "experimento": 4.36
+        },
+        {
+          "state": "tasks-six",
+          "name": "nav-list-label",
+          "base": 12.84,
+          "experimento": 14.44
+        },
+        {
+          "state": "tasks-six",
+          "name": "nav-alerts-label",
+          "base": 16.74,
+          "experimento": 17.41
+        },
+        {
+          "state": "tasks-six",
+          "name": "nav-record-label",
+          "base": 22.12,
+          "experimento": 23.33
+        },
+        {
+          "state": "tasks-six",
+          "name": "input-placeholder",
+          "base": 3.82,
+          "experimento": 4.36
+        },
+        {
+          "state": "observers-one-off",
+          "name": "nav-list-label",
+          "base": 12.84,
+          "experimento": 14.44
+        },
+        {
+          "state": "observers-one-off",
+          "name": "nav-alerts-label",
+          "base": 16.74,
+          "experimento": 17.41
+        },
+        {
+          "state": "observers-one-off",
+          "name": "nav-record-label",
+          "base": 22.12,
+          "experimento": 23.33
+        },
+        {
+          "state": "observers-one-off",
+          "name": "input-placeholder",
+          "base": 3.82,
+          "experimento": 4.36
+        },
+        {
+          "state": "notes-partial",
+          "name": "nav-list-label",
+          "base": 12.84,
+          "experimento": 14.44
+        },
+        {
+          "state": "notes-partial",
+          "name": "nav-alerts-label",
+          "base": 16.74,
+          "experimento": 17.41
+        },
+        {
+          "state": "notes-partial",
+          "name": "nav-record-label",
+          "base": 22.12,
+          "experimento": 23.33
+        },
+        {
+          "state": "notes-partial",
+          "name": "input-placeholder",
+          "base": 3.82,
+          "experimento": 4.36
+        }
+      ],
+      "better": 95
+    },
+    "1920x1080": {
+      "ink": {
+        "top": {
+          "base": {
+            "mean": 0.173,
+            "p95": 1,
+            "max": 3
+          },
+          "experimento": {
+            "mean": 0.019,
+            "p95": 0,
+            "max": 3
+          }
+        },
+        "bottom": {
+          "base": {
+            "mean": 0.192,
+            "p95": 1,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.064,
+            "p95": 1,
+            "max": 1
+          }
+        },
+        "left": {
+          "base": {
+            "mean": 0.026,
+            "p95": 0,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.026,
+            "p95": 0,
+            "max": 1
+          }
+        },
+        "right": {
+          "base": {
+            "mean": 0.045,
+            "p95": 0,
+            "max": 1
+          },
+          "experimento": {
+            "mean": 0.045,
+            "p95": 0,
+            "max": 1
+          }
+        }
+      },
+      "textRegionsMean": {
+        "base": 5.513,
+        "experimento": 3.784
+      },
+      "worse": [
+        {
+          "state": "tasks-notes-max",
+          "name": "summary-label-completed",
+          "base": 2.57,
+          "experimento": 3.16
+        },
+        {
+          "state": "observers-notes-max",
+          "name": "summary-label-completed",
+          "base": 2.57,
+          "experimento": 3.16
+        },
+        {
+          "state": "history-notes-max",
+          "name": "summary-label-completed",
+          "base": 2.57,
+          "experimento": 3.16
+        },
+        {
+          "state": "tasks-six",
+          "name": "summary-label-completed",
+          "base": 2.57,
+          "experimento": 3.16
+        },
+        {
+          "state": "observers-one-off",
+          "name": "summary-label-completed",
+          "base": 2.57,
+          "experimento": 3.16
+        },
+        {
+          "state": "notes-partial",
+          "name": "summary-label-completed",
+          "base": 2.57,
+          "experimento": 3.16
+        }
+      ],
+      "better": 101
+    }
+  },
+  "totals": [
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1397x742",
+      "base": 2.587,
+      "experimento": 2.367
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1920x1080",
+      "base": 2.519,
+      "experimento": 2.329
+    },
+    {
+      "state": "observers-notes-max",
+      "viewport": "1397x742",
+      "base": 2.381,
+      "experimento": 2.082
+    },
+    {
+      "state": "observers-notes-max",
+      "viewport": "1920x1080",
+      "base": 2.405,
+      "experimento": 2.175
+    },
+    {
+      "state": "history-notes-max",
+      "viewport": "1397x742",
+      "base": 2.475,
+      "experimento": 2.171
+    },
+    {
+      "state": "history-notes-max",
+      "viewport": "1920x1080",
+      "base": 2.472,
+      "experimento": 2.167
+    },
+    {
+      "state": "tasks-six",
+      "viewport": "1397x742",
+      "base": 2.442,
+      "experimento": 2.241
+    },
+    {
+      "state": "tasks-six",
+      "viewport": "1920x1080",
+      "base": 2.44,
+      "experimento": 2.232
+    },
+    {
+      "state": "observers-one-off",
+      "viewport": "1397x742",
+      "base": 2.321,
+      "experimento": 2.07
+    },
+    {
+      "state": "observers-one-off",
+      "viewport": "1920x1080",
+      "base": 2.384,
+      "experimento": 2.155
+    },
+    {
+      "state": "notes-partial",
+      "viewport": "1397x742",
+      "base": 2.556,
+      "experimento": 2.386
+    },
+    {
+      "state": "notes-partial",
+      "viewport": "1920x1080",
+      "base": 2.556,
+      "experimento": 2.369
+    }
+  ],
+  "canvasProbe": {
+    "description": "Chromium 159, \"Resumo Hgq\" 22px, centróide vertical − y para y = 30…31 em passos de 1/16 (amplitude = variação do erro de posição)",
+    "amplitudePx": {
+      "identidade": 0.937,
+      "rotação/inclinação 1e-4 (inclusive escala 1,0001)": 0.937,
+      "skewY 5e-4": 0.366,
+      "skewY 1e-3": 0.366,
+      "skewY 2e-3": 0.367
+    },
+    "conclusao": "Sem inclinação o Chromium arredonda a baseline para pixel inteiro (dente de serra de 1 px). Com skewY ≥ 5e-4 a baseline é quantizada em 1/4 px. A mesma inclinação muda a rasterização do glifo mesmo em y inteiro (619 pixels diferentes, até 187 níveis, no texto de teste)."
+  },
+  "examples": [
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1397x742",
+      "name": "summary-ribbon-title",
+      "base": 12.21,
+      "experimento": 6.43
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1920x1080",
+      "name": "summary-ribbon-title",
+      "base": 4.68,
+      "experimento": 3.21
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1397x742",
+      "name": "main-ribbon-title",
+      "base": 5.85,
+      "experimento": 4
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1920x1080",
+      "name": "main-ribbon-title",
+      "base": 4.48,
+      "experimento": 3
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1397x742",
+      "name": "input-placeholder",
+      "base": 3.82,
+      "experimento": 4.36
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1920x1080",
+      "name": "input-placeholder",
+      "base": 3.62,
+      "experimento": 2.64
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1397x742",
+      "name": "note-1-text",
+      "base": 5.71,
+      "experimento": 5.78
+    },
+    {
+      "state": "tasks-notes-max",
+      "viewport": "1920x1080",
+      "name": "note-1-text",
+      "base": 2.92,
+      "experimento": 2.96
+    }
+  ]
+}

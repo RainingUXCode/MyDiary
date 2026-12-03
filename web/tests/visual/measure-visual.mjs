@@ -14,8 +14,11 @@ import { buildRegions, inkColorFor, textRegionFor } from './regions.mjs'
 const root = process.cwd()
 const ids = ['tasks-notes-max', 'observers-notes-max', 'history-notes-max', 'tasks-six', 'observers-one-off', 'notes-partial']
 const sizes = [{ width: 1397, height: 742 }, { width: 1920, height: 1080 }]
-const reportDir = path.join(root, 'tests/visual/reports/etapa4')
-const beforeDir = path.join(reportDir, 'pre-device-advance')
+const baseReportDir = path.join(root, 'tests/visual/reports/etapa4')
+// VISUAL_OUT permite medir um experimento sem sobrescrever o relatório.
+const reportDir = process.env.VISUAL_OUT ? path.resolve(process.env.VISUAL_OUT) : baseReportDir
+// "Antes" desta rodada: capturas do commit da Etapa 4, guardadas em pre-ribbon-port/.
+const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-ribbon-port')
 const referenceDir = path.join(root, 'tests/references/java/stage4')
 const assetsDir = path.join(root, 'public/assets')
 const probe = JSON.parse(await readFile(path.join(root, 'tests/fixtures/java/text-metrics.json'), 'utf8'))
@@ -64,7 +67,7 @@ function regionStats(java, web, owner, index, rect, w) {
   let sum = 0, cumulative = 0, p95 = 0
   for (let d = 0; d < 256; d++) sum += d * hist[d]
   for (let d = 0; d < 256; d++) { cumulative += hist[d]; if (cumulative >= Math.ceil(n * 0.95)) { p95 = d; break } }
-  return { pixels: n, meanChannelError: n ? sum / n : 0, p95ChannelError: p95, maxChannelDelta: max, pixelsOver16Percent: n ? 100 * over16 / n : 0, pixelsOver48Percent: n ? 100 * over48 / n : 0, differentPercent: n ? 100 * strict / n : 0 }
+  return { pixels: n, oneLevelPixels: hist[1], oneLevelPercent: n ? 100 * hist[1] / n : 0, meanWithoutOneLevel: n ? (sum - hist[1]) / n : 0, meanChannelError: n ? sum / n : 0, p95ChannelError: p95, maxChannelDelta: max, pixelsOver16Percent: n ? 100 * over16 / n : 0, pixelsOver48Percent: n ? 100 * over48 / n : 0, differentPercent: n ? 100 * strict / n : 0 }
 }
 
 function totalStats(java, web, w, h) {
@@ -189,7 +192,7 @@ try {
         inkRows.push({ state: id, viewport, region: metric.region, text: metric.text, catalogRegion: regionName,
           java: inkBox(java.data, owner, textOwners, index, window, rgb, w), web: inkBox(web.data, owner, textOwners, index, window, rgb, w), before: inkBox(before.data, owner, textOwners, index, window, rgb, w) })
       }
-      for (const [name, colors] of [['summary-ribbon-title', { fill: [0x5a, 0x2d, 0x8e], outline: [255, 255, 255] }], ['history-clear-label', { fill: [0xf0, 0x44, 0x7d], outline: [255, 255, 255] }]]) {
+      for (const [name, colors] of [['summary-ribbon-title', { fill: [0x5a, 0x2d, 0x8e], outline: [255, 255, 255] }], ['main-ribbon-title', { fill: [0xb8, 0x20, 0x5f], outline: [255, 255, 255] }], ['history-clear-label', { fill: [0xf0, 0x44, 0x7d], outline: [255, 255, 255] }]]) {
         const index = regions.findIndex(r => r.name === name)
         if (index >= 0) colorRows.push({ state: id, viewport, name, java: colorProfile(java.data, owner, index, regions[index].rect, w, colors), web: colorProfile(web.data, owner, index, regions[index].rect, w, colors), before: colorProfile(before.data, owner, index, regions[index].rect, w, colors) })
       }
@@ -197,6 +200,37 @@ try {
       captures.get(key).regions = regions
     }
   }
+
+  // Rajada de pedidos de pintura no app real: cinco eventos de resize por quadro, em 20 quadros seguidos.
+  // Conta as pinturas iniciadas (fillRect do quadro inteiro) e compara o quadro final com a captura limpa.
+  const burstCheck = await (async () => {
+    const key = 'tasks-six-1397x742', cap = captures.get(key)
+    await page.setViewportSize(sizes[0])
+    await page.goto('http://127.0.0.1:4188/?state=tasks-six')
+    await page.waitForFunction(state => document.querySelector('main')?.dataset.visualState === state && document.querySelector('canvas')?.dataset.ready === 'true', 'tasks-six')
+    await page.evaluate(() => {
+      window.__paints = 0; window.__maxActive = 0
+      const original = CanvasRenderingContext2D.prototype.fillRect
+      CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
+        if (x === 0 && y === 0 && w === this.canvas.width && h === this.canvas.height && this.canvas.isConnected) window.__paints++
+        return original.call(this, x, y, w, h)
+      }
+    })
+    const requests = await page.evaluate(async () => {
+      let n = 0
+      for (let frame = 0; frame < 20; frame++) {
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        for (let k = 0; k < 5; k++) { window.dispatchEvent(new Event('resize')); n++ }
+      }
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return n
+    })
+    await page.waitForFunction(() => document.querySelector('canvas')?.dataset.ready === 'true')
+    const final = decodePng(await page.locator('canvas').screenshot({ animations: 'disabled' })).data
+    let differentBytes = 0
+    for (let i = 0; i < final.length; i++) if (final[i] !== cap.web[i]) differentBytes++
+    return { state: key, requests, frames: 20, paints: await page.evaluate(() => window.__paints), differentBytes }
+  })()
 
   // Larguras: regra nova (avanço arredondado em S) e regra anterior (arredondado em S=1) contra a sonda Java.
   const widthRows = await page.evaluate(async (strings) => {
@@ -207,7 +241,12 @@ try {
       const glyphs = [...s.text.replaceAll('✓', '✔')]
       const device = glyphs.reduce((sum, glyph) => sum + Math.round(adv(glyph, s.size * s.scale)) / s.scale, 0)
       const logical = glyphs.reduce((sum, glyph) => sum + Math.round(adv(glyph, s.size)), 0)
-      return { text: s.text, size: s.size, scale: s.scale, rotation: s.rotation, java: s.stringBoundsWidth, webDeviceRule: device, webLogicalRule: logical }
+      const center = (k) => { c.font = `700 ${s.size * k}px "Cloud Soft Bold"`; let top = Infinity, bottom = -Infinity
+        for (const glyph of glyphs) { const m = c.measureText(glyph); if (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) { top = Math.min(top, -m.actualBoundingBoxAscent / k); bottom = Math.max(bottom, m.actualBoundingBoxDescent / k) } }
+        return Number.isFinite(top) ? (top + bottom) / 2 : null }
+      const javaVisualCenter = s.visual && s.visual.height > 0 ? s.visual.y + s.visual.height / 2 : null
+      return { text: s.text, size: s.size, scale: s.scale, rotation: s.rotation, java: s.stringBoundsWidth, webDeviceRule: device, webLogicalRule: logical,
+        javaVisualCenter, webVisualCenterDevice: center(s.scale), webVisualCenterLogical: center(1) }
     })
   }, probe.strings)
 
@@ -278,10 +317,12 @@ try {
     crops.push(file)
   }
   const diagnostics = [
-    ['nav-record', 'tasks-notes-max', ['nav-record-label', 'nav-record-icon']], ['little-notes-title', 'tasks-notes-max', ['little-notes-title', 'little-notes-heart']],
-    ['little-notes-count', 'tasks-notes-max', ['little-notes-count']], ['achievement-state', 'tasks-notes-max', ['achievement-state']],
-    ['achievement-title', 'tasks-notes-max', ['achievement-title']], ['add-label', 'tasks-notes-max', ['add-label']],
-    ['clear-label', 'history-notes-max', ['history-clear-label']], ['summary-ribbon-title', 'history-notes-max', ['summary-ribbon-title']],
+    ['ribbon-tarefas', 'tasks-notes-max', ['main-ribbon-sprite', 'main-ribbon-title']], ['ribbon-observadores', 'observers-notes-max', ['main-ribbon-sprite', 'main-ribbon-title']],
+    ['ribbon-historico', 'history-notes-max', ['main-ribbon-sprite', 'main-ribbon-title']], ['ribbon-resumo', 'tasks-notes-max', ['summary-ribbon-sprite', 'summary-ribbon-title']],
+    ['barra-progresso', 'tasks-notes-max', ['progress', 'progress-star']], ['brilho-concluidas', 'tasks-notes-max', ['summary-label-completed', 'summary-sparkle']],
+    ['campo-texto', 'tasks-notes-max', ['input-field-sprite', 'input-placeholder', 'input-pencil']],
+    ['bilhetes', 'tasks-notes-max', ['note-1-text', 'note-2-text', 'note-3-text']], ['risco-tarefa', 'tasks-notes-max', ['task-1-title']],
+    ['rotulo-pagina', 'tasks-notes-max', ['task-page-label']], ['pilula-horario', 'history-notes-max', ['history-1-pill', 'history-1-time']],
   ]
   for (const [label, state, names] of diagnostics) for (const size of sizes) await cropOf(`diag-${label}-${state}-${size.width}x${size.height}-3x.png`, state, `${size.width}x${size.height}`, names)
   const ranking = [...regionRows].sort((a, b) => b.meanChannelError - a.meanChannelError)
@@ -301,7 +342,9 @@ try {
   for (const scale of probe.scales) for (const rotated of [false, true]) {
     const rows = widthRows.filter(r => r.scale === scale && (r.rotation !== 0) === rotated)
     if (!rows.length) continue
-    widthSummary[`${scale.toFixed(6)}${rotated ? ' girado' : ''}`] = { count: rows.length, deviceRule: stats(rows.map(r => Math.abs(r.webDeviceRule - r.java))), logicalRule: stats(rows.map(r => Math.abs(r.webLogicalRule - r.java))), exactDeviceRule: rows.filter(r => Math.abs(r.webDeviceRule - r.java) < 1e-3).length }
+    widthSummary[`${scale.toFixed(6)}${rotated ? ' girado' : ''}`] = { count: rows.length, deviceRule: stats(rows.map(r => Math.abs(r.webDeviceRule - r.java))), logicalRule: stats(rows.map(r => Math.abs(r.webLogicalRule - r.java))), exactDeviceRule: rows.filter(r => Math.abs(r.webDeviceRule - r.java) < 1e-3).length,
+      visualCenterDevice: stats(rows.filter(r => r.javaVisualCenter !== null).map(r => Math.abs(r.webVisualCenterDevice - r.javaVisualCenter))),
+      visualCenterLogical: stats(rows.filter(r => r.javaVisualCenter !== null).map(r => Math.abs(r.webVisualCenterLogical - r.javaVisualCenter))) }
   }
   const duplicates = (() => {
     const groups = new Map()
@@ -311,7 +354,7 @@ try {
   const environment = { os: `${os.type()} ${os.release()} ${os.arch()}`, chromium: version, javaProbe: probe.javaVersion, deviceScaleFactor: 1, sizes, dpr2 }
   await writeFile(path.join(reportDir, 'measurements.json'), JSON.stringify({ measurementOnly: true, environment, totals, regions: regionRows, ranking: ranking.map(r => `${r.state}|${r.viewport}|${r.name}`), distributions, inkBoxes: inkRows,
     inkSummary: { all: inkSummary(() => true), '1397x742': inkSummary(r => r.viewport === '1397x742'), '1920x1080': inkSummary(r => r.viewport === '1920x1080') },
-    textWidths: widthRows, widthSummary, bestShift: shiftRows, colorProfiles: colorRows, spriteCheck, decodeCheck, frameChunks: pngChunks(framePng), pngChunks: Object.fromEntries([...captures].map(([k, c]) => [k, c.chunks])), duplicates, crops }, null, 2))
-  console.log(JSON.stringify({ version, regions: regionRows.length, inkRows: inkRows.length, duplicates: duplicates.length }, null, 0))
+    textWidths: widthRows, widthSummary, burstCheck, bestShift: shiftRows, colorProfiles: colorRows, spriteCheck, decodeCheck, frameChunks: pngChunks(framePng), pngChunks: Object.fromEntries([...captures].map(([k, c]) => [k, c.chunks])), duplicates, crops }, null, 2))
+  console.log(JSON.stringify({ version, regions: regionRows.length, inkRows: inkRows.length, duplicates: duplicates.length, burstCheck }, null, 0))
   await context.close()
 } finally { await browser?.close(); await server.close() }

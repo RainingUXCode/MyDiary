@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { advances, centerBaseline, centered, deviceScale, draw, ellipsize, fit, fitEllipsis, javaFontMetrics, right, width } from './text-painter'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { advances, centerBaseline, centered, deviceScale, draw, ellipsize, fit, fitEllipsis, javaFontMetrics, right, splitAlpha, visualBounds, width } from './text-painter'
 
 type FakeContext = CanvasRenderingContext2D & { readonly calls: string[]; readonly starts: number[]; readonly fonts: string[] }
 
@@ -137,5 +137,61 @@ describe('FontMetrics do Java para a baseline centralizada', () => {
   it('centerBaseline = centerY + (ascent − descent) / 2', () => {
     // 23px: ascent (int)(0,95+21,16)=22, descent (int)(0,95+9,43)=10
     expect(centerBaseline(fakeContext({}), '23px test', 100)).toBe(106)
+  })
+})
+
+describe('contorno semitransparente (MainScene.ribbon: branco α=200)', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  /** Camada falsa: registra traços; o contexto principal registra a composição da camada. */
+  function withLayer(ctx: FakeContext) {
+    const layerCalls: string[] = []
+    const layerContext = {
+      font: '', strokeStyle: '', lineWidth: 0, fontKerning: 'auto', textAlign: '', textBaseline: '', lineJoin: '', lineCap: '',
+      setTransform() {}, strokeText(text: string) { layerCalls.push(`stroke:${text}:${this.strokeStyle}`) },
+    }
+    vi.stubGlobal('OffscreenCanvas', class { width: number; height: number; constructor(w: number, h: number) { this.width = w; this.height = h } getContext() { return layerContext } })
+    const composite: { alpha: number; count: number } = { alpha: 1, count: 0 }
+    Object.assign(ctx, {
+      canvas: { width: 100, height: 50 }, globalAlpha: 1,
+      save() {}, restore() { (ctx as unknown as { globalAlpha: number }).globalAlpha = 1 }, setTransform() {},
+      drawImage() { composite.alpha = (ctx as unknown as { globalAlpha: number }).globalAlpha; composite.count++; ctx.calls.push('layer') },
+    })
+    return { layerCalls, composite }
+  }
+
+  it('separa a cor opaca do alfa só quando o alfa é menor que 1', () => {
+    expect(splitAlpha(`rgba(255,255,255,${200 / 255})`)).toEqual({ opaque: 'rgb(255,255,255)', alpha: 200 / 255 })
+    expect(splitAlpha('#fff')).toEqual({ opaque: '#fff', alpha: 1 })
+    expect(splitAlpha('rgba(1,2,3,1)')).toEqual({ opaque: 'rgba(1,2,3,1)', alpha: 1 })
+  })
+
+  it('traça todos os contornos opacos numa camada e a compõe uma vez com o alfa, antes dos preenchimentos', () => {
+    const ctx = fakeContext({ A: 2, B: 2 })
+    const { layerCalls, composite } = withLayer(ctx)
+    draw(ctx, 'AB', '10px test', 0, 10, '#5a2d8e', `rgba(255,255,255,${200 / 255})`, 5)
+    expect(layerCalls).toEqual(['stroke:A:rgb(255,255,255)', 'stroke:B:rgb(255,255,255)'])
+    expect(composite).toEqual({ alpha: 200 / 255, count: 1 })
+    expect(ctx.calls).toEqual(['layer', 'fill:A', 'fill:B'])
+  })
+
+  it('contorno opaco continua direto no contexto, sem camada', () => {
+    const ctx = fakeContext({ A: 2 })
+    const { composite } = withLayer(ctx)
+    draw(ctx, 'A', '10px test', 0, 10, '#000', '#fff', 4)
+    expect(composite.count).toBe(0)
+    expect(ctx.calls).toEqual(['stroke:A', 'fill:A'])
+  })
+})
+
+describe('limites visuais no espaço do dispositivo', () => {
+  it('mede com a fonte em tamanho×S e devolve os limites divididos por S', () => {
+    // O contexto falso devolve ascent 8 e descent 2 em qualquer tamanho: em S=2 viram 4 e 1 lógicos.
+    const ctx = fakeContext({ A: 2.4 }, 2)
+    const bounds = visualBounds(ctx, 'A', '10px test')
+    expect(bounds?.y).toBeCloseTo(-4, 12)
+    expect(bounds?.height).toBeCloseTo(5, 12)
+    expect(ctx.fonts).toContain('20px test')
+    expect(ctx.font).toBe('10px test')
   })
 })

@@ -84,7 +84,24 @@ export function fitEllipsis(ctx: CanvasRenderingContext2D, text: string, font: s
   return { text: shown, font: fittedFont, scale: fontSize(fittedFont) / originalSize, truncated: shown !== text }
 }
 
-/** Duas passadas globais, como TextPainter.draw: todos os contornos e depois todos os preenchimentos. */
+/** rgba(r,g,b,a) com a < 1 → cor opaca e alfa separados; qualquer outra cor fica como está. */
+export function splitAlpha(color: string): { readonly opaque: string; readonly alpha: number } {
+  const match = /^rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)$/.exec(color)
+  const alpha = match ? Number(match[4]) : 1
+  return match && alpha < 1 ? { opaque: `rgb(${match[1]},${match[2]},${match[3]})`, alpha } : { opaque: color, alpha: 1 }
+}
+
+function layerCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
+  return typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height)
+    : Object.assign(document.createElement('canvas'), { width, height })
+}
+
+/**
+ * Duas passadas globais, como TextPainter.draw: todos os contornos e depois todos os preenchimentos.
+ * O Java traça o contorno de uma única forma com todos os glifos; com contorno semitransparente os
+ * traços vizinhos sobrepostos não podem somar alfa. Por isso o contorno vai opaco para uma camada,
+ * composta uma única vez com o alfa da cor.
+ */
 export function draw(ctx: CanvasRenderingContext2D, text: string, font: string, x: number, baseline: number,
   fill: CanvasPaint, outline?: string, outlineWidth = 0): void {
   const steps = advances(ctx, text, font)
@@ -96,8 +113,18 @@ export function draw(ctx: CanvasRenderingContext2D, text: string, font: string, 
     advance += steps[index++] ?? 0
   }
   if (outline && outlineWidth > 0) {
-    ctx.strokeStyle = outline; ctx.lineWidth = outlineWidth
-    for (const glyph of glyphs) ctx.strokeText(glyph.text, glyph.x, baseline)
+    const { opaque, alpha } = splitAlpha(outline)
+    if (alpha < 1) {
+      const layer = layerCanvas(ctx.canvas.width, ctx.canvas.height)
+      const l = layer.getContext('2d') as CanvasRenderingContext2D
+      l.setTransform(ctx.getTransform()); prepareTextContext(l); l.font = font
+      l.strokeStyle = opaque; l.lineWidth = outlineWidth
+      for (const glyph of glyphs) l.strokeText(glyph.text, glyph.x, baseline)
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= alpha; ctx.drawImage(layer, 0, 0); ctx.restore()
+    } else {
+      ctx.strokeStyle = outline; ctx.lineWidth = outlineWidth
+      for (const glyph of glyphs) ctx.strokeText(glyph.text, glyph.x, baseline)
+    }
   }
   ctx.fillStyle = fill
   for (const glyph of glyphs) ctx.fillText(glyph.text, glyph.x, baseline)
@@ -129,20 +156,26 @@ export function centerBaseline(ctx: CanvasRenderingContext2D, font: string, cent
   return centerY + (m.ascent - m.descent) / 2
 }
 
-/** GlyphVector.getVisualBounds em coordenadas lógicas, com os glifos nas posições arredondadas. */
+/**
+ * GlyphVector.getVisualBounds em coordenadas lógicas, com os glifos nas posições arredondadas.
+ * Como no FontRenderContext escalado do Java, os limites são medidos com a fonte em tamanho×S e
+ * divididos por S (contra a sonda Java em S=1,374: erro do centro vertical médio 0,21 px, máx. 0,59).
+ */
 export function visualBounds(ctx: CanvasRenderingContext2D, text: string, font: string): TextBounds | null {
   const steps = advances(ctx, text, font)
-  ctx.font = font
+  const s = deviceScale(ctx)
+  ctx.font = withFontSize(font, fontSize(font) * s)
   let x = 0, index = 0, left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
   for (const glyph of text) {
     const m = ctx.measureText(glyph)
-    const l = x - m.actualBoundingBoxLeft, r = x + m.actualBoundingBoxRight
+    const l = x - m.actualBoundingBoxLeft / s, r = x + m.actualBoundingBoxRight / s
     if (r > l) { left = Math.min(left, l); right = Math.max(right, r) }
     if (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent > 0) {
-      top = Math.min(top, -m.actualBoundingBoxAscent); bottom = Math.max(bottom, m.actualBoundingBoxDescent)
+      top = Math.min(top, -m.actualBoundingBoxAscent / s); bottom = Math.max(bottom, m.actualBoundingBoxDescent / s)
     }
     x += steps[index++] ?? 0
   }
+  ctx.font = font
   return Number.isFinite(left) && Number.isFinite(top) ? { x: left, y: top, width: right - left, height: bottom - top } : null
 }
 

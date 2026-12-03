@@ -3,18 +3,18 @@ import defaultScreen from '../tests/fixtures/java/screens/default-empty.json'
 import type { ScreenModel } from './ui/screen-model'
 import { MainScene } from './ui/main-scene'
 import { SpriteCache } from './ui/sprite-cache'
+import { createPaintCoalescer } from './ui/paint-coalescer'
 
 const visualIds = new Set(['tasks-notes-max', 'observers-notes-max', 'history-notes-max', 'tasks-six', 'observers-one-off', 'notes-partial'])
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef(new MainScene(new SpriteCache()))
-  const paintVersion = useRef(0)
-  const paintQueue = useRef<Promise<void>>(Promise.resolve())
   const requestedVisualState = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('state') : null
   const [model, setModel] = useState<ScreenModel>(defaultScreen as ScreenModel)
   const [loadedVisualState, setLoadedVisualState] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const painter = useRef(createPaintCoalescer(e => setError(e instanceof Error ? e.message : String(e))))
 
   useEffect(() => {
     if (!import.meta.env.DEV) return
@@ -31,15 +31,14 @@ export default function App() {
     const node = canvas.current
     if (!node) return
     if (requestedVisualState && loadedVisualState !== requestedVisualState) return
-    const version = ++paintVersion.current
     node.dataset.ready = 'false'
-    // MainScene.paint é assíncrono; pinturas sobrepostas compunham o quadro duas ou três vezes no
-    // mesmo canvas. A fila garante uma pintura completa por vez; versões já superadas são puladas.
-    paintQueue.current = paintQueue.current.then(async () => {
-      if (paintVersion.current !== version) return
+    // MainScene.paint é assíncrono e não pode se sobrepor no mesmo canvas. Pedidos feitos durante
+    // uma pintura são coalescidos: só o último roda depois dela; os intermediários são descartados.
+    const coalescer = painter.current
+    coalescer.request(async () => {
       await scene.current.paint(node, model)
-      if (paintVersion.current === version) node.dataset.ready = 'true'
-    }).catch(e => setError(e instanceof Error ? e.message : String(e)))
+      if (!coalescer.hasPending()) node.dataset.ready = 'true'
+    })
   }, [model, requestedVisualState, loadedVisualState])
 
   useEffect(() => {
