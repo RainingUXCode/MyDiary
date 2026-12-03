@@ -7,6 +7,8 @@ export interface GlyphOutlines {
   readonly unitsPerEm: number
   /** Code point → dados de caminho SVG ("" para glifos sem tinta, como o espaço). */
   readonly glyphs: Record<number, string>
+  /** Code point → avanço horizontal em unidades da fonte (tabela hmtx). */
+  readonly advances: Record<number, number>
 }
 
 type Range = readonly [start: number, end: number]
@@ -179,7 +181,12 @@ export function readGlyphOutlines(font: Uint8Array): GlyphOutlines {
     }
   }
 
-  const glyphs: Record<number, string> = {}
-  for (const [code, glyph] of [...mapping].sort((a, b) => a[0] - b[0])) if (code >= 32 && glyph > 0) glyphs[code] = outline(glyph)
-  return { unitsPerEm, glyphs }
+  const glyphs: Record<number, string> = {}, advances: Record<number, number> = {}
+  const metrics = table('hmtx'), longMetrics = u16(table('hhea') + 34)
+  for (const [code, glyph] of [...mapping].sort((a, b) => a[0] - b[0])) {
+    if (code < 32 || glyph <= 0) continue
+    glyphs[code] = outline(glyph)
+    advances[code] = u16(metrics + 4 * Math.min(glyph, longMetrics - 1))
+  }
+  return { unitsPerEm, glyphs, advances }
 }

@@ -3,9 +3,13 @@ import type { SliceSpec } from './slice-spec'
 import { ImageScaler } from './image-scaler'
 import { SliceRenderer } from './slice-renderer'
 
+/** SpriteCache.Tint do Java: véu branco (hover) ou vinho (pressionado) só sobre os pixels opacos. */
+export type Tint = 'hover' | 'pressed'
+
 export class SpriteCache {
   private readonly originals = new Map<AssetId, Promise<HTMLImageElement>>()
   private readonly scaled = new Map<string, OffscreenCanvas>()
+  private readonly tints = new WeakMap<OffscreenCanvas, Partial<Record<Tint, OffscreenCanvas>>>()
   private readonly scaler = new ImageScaler()
   private readonly sliceRenderer = new SliceRenderer(this.scaler)
 
@@ -33,6 +37,22 @@ export class SpriteCache {
     const result = await this.scaler.scale(source, w, h)
     this.scaled.set(key, result)
     return result
+  }
+
+  /** Cópia tingida de um bitmap já escalado. */
+  tinted(source: OffscreenCanvas, tint: Tint): OffscreenCanvas {
+    let variants = this.tints.get(source)
+    if (!variants) this.tints.set(source, variants = {})
+    let out = variants[tint]
+    if (!out) {
+      out = new OffscreenCanvas(source.width, source.height)
+      const ctx = out.getContext('2d')!
+      ctx.drawImage(source, 0, 0)
+      ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = tint === 'hover' ? .2 : .18
+      ctx.fillStyle = tint === 'hover' ? '#fff' : '#7a1848'; ctx.fillRect(0, 0, out.width, out.height)
+      variants[tint] = out
+    }
+    return out
   }
 
   async sliced(id: AssetId, spec: SliceSpec, w: number, h: number): Promise<OffscreenCanvas> {

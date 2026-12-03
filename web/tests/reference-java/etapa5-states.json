@@ -1,0 +1,14 @@
+[
+  {"id":"hover-add","fixture":"tasks-notes-max","ops":[["move",1168.4,128.8]]},
+  {"id":"pressed-add","fixture":"tasks-notes-max","ops":[["press",1168.4,128.8]]},
+  {"id":"hover-check","fixture":"tasks-notes-max","ops":[["move",373.4,325.4]]},
+  {"id":"pressed-delete","fixture":"tasks-notes-max","ops":[["press",786.6,325.4]]},
+  {"id":"focus-nav","fixture":"tasks-notes-max","ops":[["tab",2]]},
+  {"id":"focus-check","fixture":"tasks-notes-max","ops":[["tab",6]]},
+  {"id":"field-typing","fixture":"tasks-notes-max","ops":[["press",679.3,130.1],["release",679.3,130.1],["type","Comprar pão e café"]]},
+  {"id":"hover-note","fixture":"tasks-notes-max","ops":[["move",941,425]]},
+  {"id":"editing-note","fixture":"tasks-notes-max","editingId":"note-1","ops":[["noteType","Você está indo muito bem!"]]},
+  {"id":"new-note","fixture":"notes-partial","editingId":"__new_note__","ops":[["noteType","Beber água"]]},
+  {"id":"hover-toggle","fixture":"observers-notes-max","ops":[["move",742.8,415]]},
+  {"id":"hover-clear","fixture":"history-notes-max","ops":[["move",770.6,220.2]]}
+]

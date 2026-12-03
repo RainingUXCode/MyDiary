@@ -1,4 +1,7 @@
 import { readFileSync } from 'node:fs'
+import outlines from 'virtual:glyph-outlines'
+import metrics from '../../tests/fixtures/java/text-metrics.json'
+import { displayFont, secondaryFont } from './fonts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { advances, centerBaseline, centered, deviceScale, draw, ellipsize, fit, fitEllipsis, javaFontMetrics, right, splitAlpha, visualBounds, width } from './text-painter'
 
@@ -202,7 +205,8 @@ describe('texto com Path2D (contornos gerados em tempo de build)', () => {
     expect(ctx.calls).toEqual(['stroke-path:rgba(255,255,255,0.5):2', 'fill-path'])
     // O espaço não tem tinta; A e B entram no tamanho de dispositivo truncado em 26.6, nas posições de advances.
     const unit = Math.floor(10 * S_1920 * 64) / (64 * S_1920) / 1000
-    const second = 20 + Math.round(4.4 * S_1920) / S_1920 + Math.round(2 * S_1920) / S_1920
+    // Avanços da própria fonte (A e espaço), já arredondados em S.
+    const second = advances(ctx, 'A ', '700 10px "Cloud Soft Bold"').reduce((x, step) => x + step, 20)
     expect(added).toEqual([[unit, 0, 0, unit, 20, 12], [unit, 0, 0, unit, second, 12]])
   })
 
@@ -234,5 +238,26 @@ describe('limites visuais (GlyphVector.getVisualBounds)', () => {
     expect(bounds?.y).toBeCloseTo(-10 / 128, 12)
     expect(bounds?.height).toBeCloseTo(13 / 128, 12)
     expect(ctx.font).toBe('10px bounds')
+  })
+})
+
+describe('avanço dos glifos da Cloud Soft como o FreeType do Java', () => {
+  /** Sem measureText: os avanços vêm da própria fonte (tabela hmtx, lida em tempo de build). */
+  const context = (scale: number) => ({ font: '', textAlign: 'left', textBaseline: 'alphabetic', lineJoin: 'miter', lineCap: 'butt',
+    getTransform: () => ({ a: scale, b: 0 }), measureText: () => { throw new Error('não deveria medir no canvas') } }) as unknown as CanvasRenderingContext2D
+
+  it('“espaço livre” a 21,6 pt: o s avança 11 px, e não 10', () => {
+    expect(advances(context(1), 'espaço livre', secondaryFont(24))).toEqual([12, 11, 12, 11, 11, 13, 7, 7, 6, 11, 8, 12])
+  })
+
+  it('coincide com todas as posições sem rotação da sonda Java', () => {
+    let compared = 0
+    const different: string[] = []
+    for (const probe of metrics.strings.filter(s => !s.rotation && [...s.text].every(c => outlines.advances[c.codePointAt(0)!] !== undefined))) {
+      const steps = advances(context(probe.scale), probe.text, displayFont(probe.size))
+      steps.forEach((step, i) => { compared++; if (Math.round(step * probe.scale) !== Math.round((probe.positions[i + 1]! - probe.positions[i]!) * probe.scale)) different.push(`${probe.text}@${probe.size}×${probe.scale}:${i}`) })
+    }
+    expect(compared).toBeGreaterThan(3000)
+    expect(different).toEqual([])
   })
 })

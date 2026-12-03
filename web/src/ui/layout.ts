@@ -28,6 +28,11 @@ export const Layout = {
     if (top === undefined || bottom === undefined) throw new RangeError('índice de linha inválido')
     return mock(381, top, 938, bottom)
   },
+  /** MainScene.emptyNoteRect: o convite “Deixe um bilhete”. */
+  emptyNoteRect(): Rect {
+    const a = this.notesArea, width = a.width - 23
+    return { x: a.x + a.width / 2 - width / 2, y: a.y + 8, width, height: 48 }
+  },
   /** MainScene.noteRect. */
   noteRect(index: number): Rect {
     const a = this.notesArea, width = a.width - 23

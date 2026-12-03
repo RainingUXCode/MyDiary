@@ -5,7 +5,12 @@ import { javaRoundRectPath } from './java-shapes'
 import type { Rect } from './layout'
 import type { ScreenModel } from './screen-model'
 import { SpriteCache } from './sprite-cache'
-import { centerBaseline, centered, draw, ellipsize, fit, fitEllipsis, prepareTextContext, visualBounds, visualCenterBaseline, width } from './text-painter'
+import { centerBaseline, centered, draw, ellipsize, fit, prepareTextContext, visualBounds, visualCenterBaseline, width } from './text-painter'
+import type { Tint } from './sprite-cache'
+import { checkRect, closeRect, grow, noteCloseVisualRect, taskTitleFit, taskTitleMax, toggleRect } from './scene-hit'
+import { marqueeOffset, marqueeStarted, restingView, type SceneView } from './scene-view'
+import { canAddNote } from './widget/focus-ring'
+import { action, NEW_NOTE_ID, sameAction, type ButtonId, type UiAction } from './widget/ui-action'
 import { SliceSpecs } from './slice-spec'
 import { Surface } from './surface'
 
@@ -71,12 +76,22 @@ const pencil = (ctx: CanvasRenderingContext2D, box: Rect): void => {
   ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(4, 5); ctx.stroke()
   ctx.restore()
 }
-/** MainScene.taskPageButton em repouso (hover, pressionado e foco pertencem à etapa de interação). */
-const taskPageButton = (ctx: CanvasRenderingContext2D, r: Rect, left: boolean, enabled: boolean): void => {
-  const diameter = 23, cx = r.x + r.width / 2, cy = r.y + r.height / 2, radius = diameter / 2
+/** ProceduralArt.focusRing: halo branco fino e traço lavanda. */
+const focusRing = (ctx: CanvasRenderingContext2D, r: Rect, arc: number): void => {
+  const by = 3.5
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); javaRoundRectPath(ctx, grow(r, by), arc + by)
+  ctx.strokeStyle = `rgba(255,255,255,${215 / 255})`; ctx.lineWidth = 5; ctx.stroke()
+  ctx.strokeStyle = '#8e6bd6'; ctx.lineWidth = 2.2; ctx.stroke()
+  ctx.restore()
+}
+/** MainScene.taskPageButton. */
+const taskPageButton = (ctx: CanvasRenderingContext2D, r: Rect, left: boolean, enabled: boolean, hovered: boolean, pressed: boolean): void => {
+  const diameter = pressed ? 22 : 23, cx = r.x + r.width / 2, cy = r.y + r.height / 2, radius = diameter / 2
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
   const gradient = ctx.createLinearGradient(0, cy - radius, 0, cy + radius)
-  gradient.addColorStop(0, enabled ? '#fff2b4' : '#fff7e7'); gradient.addColorStop(1, enabled ? '#ffc354' : '#f9e6bf')
+  gradient.addColorStop(0, enabled ? (hovered ? '#fff9d8' : '#fff2b4') : '#fff7e7')
+  gradient.addColorStop(1, enabled ? (pressed ? '#eca234' : '#ffc354') : '#f9e6bf')
   ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fillStyle = gradient; ctx.fill()
   ctx.strokeStyle = enabled ? '#b96720' : '#ddba97'; ctx.lineWidth = 1.7; ctx.stroke()
   // Arc2D(42°, 101°) do Java é anti-horário na tela; no Canvas os ângulos crescem no sentido horário.
@@ -114,7 +129,8 @@ const noteShadow = (width: number, height: number): HTMLCanvasElement | Offscree
   const pad = 6, w = Math.ceil(width) + pad * 2, h = Math.ceil(height) + pad * 2
   const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h })
   const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D
-  c.fillStyle = 'rgba(120,50,90,0.2353)'; c.beginPath(); c.roundRect(pad, pad + 2, width, height, 7); c.fill()
+  // RoundRectangle2D de arco 7 (diâmetro).
+  c.fillStyle = 'rgba(120,50,90,0.2353)'; c.beginPath(); c.roundRect(pad, pad + 2, width, height, 3.5); c.fill()
   const image = c.getImageData(0, 0, w, h), source = image.data, weights = [1, 4, 6, 4, 1]
   for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
     const p = (y * w + x) * 4
@@ -127,30 +143,140 @@ const noteShadow = (width: number, height: number): HTMLCanvasElement | Offscree
   c.putImageData(image, 0, 0); noteShadowCache.set(key, canvas); return canvas
 }
 
+const NAV: readonly ButtonId[] = ['NAV_LIST', 'NAV_ALERTS', 'NAV_RECORD']
+const MAIN_BUTTONS: readonly ButtonId[] = ['CLEAR', 'TASK_PAGE_PREVIOUS', 'TASK_PAGE_NEXT']
+const MAIN_ITEMS: readonly string[] = ['TOGGLE_TASK', 'DELETE_TASK', 'TOGGLE_OBSERVER']
+/** Áreas que contêm tudo o que cada seção desenha (anéis de foco incluídos). */
+const SECTION = {
+  nav: { x: 100, y: 255, width: 220, height: 265 },
+  top: { x: 295, y: 85, width: 1010, height: 85 },
+  main: { x: 295, y: 135, width: 570, height: 495 },
+  summary: { x: 845, y: 135, width: 465, height: 495 },
+  footer: { x: 95, y: 610, width: 1260, height: 105 },
+} as const satisfies Record<string, Rect>
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+const within = (inner: Rect, outer: Rect) => inner.x >= outer.x && inner.y >= outer.y
+  && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
+
+/** Uma região da tela e o resumo de tudo que decide a aparência dela. */
+interface Watch { readonly key: string; readonly rect: Rect; readonly state: string }
+
+function watches(model: ScreenModel, view: SceneView): Watch[] {
+  const ui = view.interaction
+  const button = (id: ButtonId) => [ui.isHover(id), ui.isPressed(id), view.focus?.type === id]
+  const item = (types: readonly string[]) => [ui.hoverItem, ui.pressedItem, view.focus].map(a => a && types.includes(a.type) ? a : null)
+  const field = (input: SceneView['input']) => [input.text, input.focused, input.focused && [input.caret, input.selectionStart, input.selectionEnd, view.caretVisible]]
+  const result: [string, Rect, unknown][] = [
+    ['navList', grow(Layout.navList, 12), button('NAV_LIST')],
+    ['navAlerts', grow(Layout.navAlerts, 12), button('NAV_ALERTS')],
+    ['navRecord', grow(Layout.navRecord, 12), button('NAV_RECORD')],
+    ['field', grow(Layout.textField, 12), [model.feedback.placeholder, model.feedback.fieldHighlight, field(view.input)]],
+    ['add', grow(Layout.add, 12), button('ADD')],
+    ['main', SECTION.main, [model.mode, model.tasks, model.observers, model.history, model.historyOffset, model.taskPages, model.views.historyOn,
+      MAIN_BUTTONS.map(button), item(MAIN_ITEMS)]],
+    ['summary', SECTION.summary, [model.views, model.achievementTier, model.achievementLabel, model.achievementState, model.littleNotes,
+      item(['NOTE_ADD', 'NOTE_EDIT', 'NOTE_DELETE'])]],
+    ['footer', SECTION.footer, [model.feedback.notice, model.feedback.warning, model.footerMessage, model.newAchievement]],
+  ]
+  const editing = model.littleNotes.editingId
+  const index = editing === NEW_NOTE_ID ? model.littleNotes.items.length : model.littleNotes.items.findIndex(note => note.id === editing)
+  if (editing && index >= 0) result.push(['note', grow(Layout.noteRect(index), 10), field(view.noteInput)])
+  for (let i = 0; i < 6; i++) {
+    const marquee = model.mode === 'TASKS' && view.marquee && model.tasks[i]?.id === view.marquee.taskId && marqueeStarted(view.marquee.elapsed)
+      ? view.marquee.elapsed : null
+    result.push([`row${i}`, grow(Layout.row(i), 3), marquee])
+  }
+  return result.map(([key, rect, state]) => ({ key, rect, state: JSON.stringify(state) }))
+}
+
 export class MainScene {
   private readonly sprites: SpriteCache
+  private view: SceneView = restingView()
+  /** Área que está sendo redesenhada; linhas fora dela não precisam ser refeitas. */
+  private dirty: Rect | undefined
+  private frame: { canvas: HTMLCanvasElement; key: string; base: HTMLCanvasElement; states: Map<string, string> } | undefined
   constructor(sprites: SpriteCache) { this.sprites = sprites }
 
-  async paint(canvas: HTMLCanvasElement, model: ScreenModel, dpr = window.devicePixelRatio || 1): Promise<void> {
+  /**
+   * Desenha o quadro. A moldura e o logotipo ficam numa camada fixa; quando só o conteúdo muda,
+   * são refeitas apenas as regiões alteradas. O recorte muda o antisserrilhado das bordas que ele corta;
+   * `settle` refaz todas as seções sobre a camada fixa e o quadro volta a ser idêntico, byte a byte, a um inteiro.
+   */
+  async paint(canvas: HTMLCanvasElement, model: ScreenModel, view: SceneView = restingView(), dpr = window.devicePixelRatio || 1, settle = false): Promise<void> {
     await loadFonts(); await this.sprites.loadAll()
     const cssW = canvas.clientWidth, cssH = canvas.clientHeight
-    canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr)
-    const ctx = canvas.getContext('2d')!
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = DESK; ctx.fillRect(0, 0, canvas.width, canvas.height)
+    const key = `${cssW}x${cssH}x${dpr}`
     const scale = Math.min(cssW / LOGICAL_WIDTH, cssH / LOGICAL_HEIGHT)
     const w = Math.round(LOGICAL_WIDTH * scale), h = Math.round(LOGICAL_HEIGHT * scale)
     const offX = Math.trunc((cssW - w) / 2), offY = Math.trunc((cssH - h) / 2)
+    const next = watches(model, view)
+    this.view = view
+    let frame = this.frame
+    const full = !frame || frame.canvas !== canvas || frame.key !== key
+    if (full) { canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr) }
+    const ctx = canvas.getContext('2d')!
     const surface = new Surface(ctx, scale, offX, offY, dpr, this.sprites)
-    await surface.sprite('frame', { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT })
-    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY)
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; prepareTextContext(ctx)
-    await this.logo(ctx, surface)
-    await this.navigation(ctx, surface)
-    await this.inputAndAdd(ctx, surface, model)
-    await this.mainPanel(ctx, surface, model)
-    await this.summary(ctx, surface, model)
-    await this.footer(ctx, surface, model)
+    const logical = () => {
+      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY)
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; prepareTextContext(ctx)
+    }
+    if (full) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = DESK; ctx.fillRect(0, 0, canvas.width, canvas.height)
+      await surface.sprite('frame', { x: 0, y: 0, width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT })
+      logical(); await this.logo(ctx, surface)
+      const base = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height })
+      base.getContext('2d')!.drawImage(canvas, 0, 0)
+      this.frame = frame = { canvas, key, base, states: new Map() }
+      this.dirty = undefined
+      logical(); await this.sections(ctx, surface, model)
+    } else if (settle) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(frame!.base, 0, 0)
+      this.dirty = undefined
+      logical(); await this.sections(ctx, surface, model)
+    } else {
+      const changed = next.filter(watch => frame!.states.get(watch.key) !== watch.state)
+      // Uma região que desapareceu (fim da edição de um bilhete) está contida na do Resumo.
+      const rects = changed.map(watch => watch.rect)
+        .filter((rect, i, all) => !all.some((other, j) => j !== i && within(rect, other) && (!within(other, rect) || j < i)))
+      for (const rect of rects) {
+        const x0 = Math.max(0, Math.floor(dpr * (offX + rect.x * scale))), y0 = Math.max(0, Math.floor(dpr * (offY + rect.y * scale)))
+        const x1 = Math.min(canvas.width, Math.ceil(dpr * (offX + (rect.x + rect.width) * scale)))
+        const y1 = Math.min(canvas.height, Math.ceil(dpr * (offY + (rect.y + rect.height) * scale)))
+        if (x1 <= x0 || y1 <= y0) continue
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip()
+        ctx.drawImage(frame!.base, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)
+        this.dirty = rect
+        logical(); await this.sections(ctx, surface, model)
+        ctx.restore()
+      }
+    }
+    frame!.states = new Map(next.map(watch => [watch.key, watch.state]))
     ctx.setTransform(1, 0, 0, 1, 0, 0)
+  }
+
+  /** Seções que mudam, na ordem de MainScene.paint; fora da área redesenhada são puladas. */
+  private async sections(ctx: CanvasRenderingContext2D, surface: Surface, model: ScreenModel): Promise<void> {
+    const needed = (rect: Rect) => !this.dirty || overlaps(rect, this.dirty)
+    if (needed(SECTION.nav)) await this.navigation(ctx, surface)
+    if (needed(SECTION.top)) await this.inputAndAdd(ctx, surface, model)
+    if (needed(SECTION.main)) await this.mainPanel(ctx, surface, model)
+    if (needed(SECTION.summary)) await this.summary(ctx, surface, model)
+    if (needed(SECTION.footer)) await this.footer(ctx, surface, model)
+  }
+
+  private tint(id: ButtonId): Tint | undefined {
+    return this.view.interaction.isPressed(id) ? 'pressed' : this.view.interaction.isHover(id) ? 'hover' : undefined
+  }
+
+  private isFocused(target: UiAction): boolean { return sameAction(this.view.focus, target) }
+
+  /** MainScene.item: item pequeno com hover (um pouco maior), pressionado (menor) e anel de foco. */
+  private async item(ctx: CanvasRenderingContext2D, s: Surface, asset: AssetId, r: Rect, target: UiAction): Promise<void> {
+    const ui = this.view.interaction
+    const factor = ui.isPressedItem(target) ? .86 : ui.isHoverItem(target) ? 1.06 : 1
+    // MainScene.quantize: escalas em passos de 0,04.
+    await s.sprite(asset, factor === 1 ? r : scaled(r, Math.round(factor / .04) * .04))
+    if (this.isFocused(target)) focusRing(ctx, r, Math.min(r.width, r.height) * .3)
   }
 
   private async image(id: AssetId): Promise<HTMLImageElement> { return this.sprites.image(id) }
@@ -162,6 +288,7 @@ export class MainScene {
   }
 
   private async navigation(ctx: CanvasRenderingContext2D, s: Surface): Promise<void> {
+    let index = 0
     const nav = [
       [Layout.navList, 'buttonList', 'tinyHeart', 'LIST', '#b02a60', .235, 27.9],
       [Layout.navAlerts, 'buttonAlerts', 'tinyStar', 'ALERTS', '#6b2c91', .192, 26],
@@ -170,7 +297,9 @@ export class MainScene {
     for (const [r, base, icon, label, outline, share, size] of nav) {
       // MainScene.navButton: grupo ícone + palavra centralizado pela área opaca do PNG e pelos
       // limites visuais (GlyphVector.getVisualBounds) da palavra, não pelo avanço.
-      await s.sprite(base, r, SliceSpecs.pill)
+      const id = NAV[index++]!
+      await s.sprite(base, r, SliceSpecs.pill, this.tint(id))
+      if (this.isFocused(action(id))) focusRing(ctx, r, r.height)
       const h = r.height, centerX = r.x + r.width / 2, centerY = r.y + h / 2
       const iconHeightShare = label === 'RECORD' ? .523 : .513
       const iconImg = await this.image(icon)
@@ -188,18 +317,43 @@ export class MainScene {
   }
 
   private async inputAndAdd(ctx: CanvasRenderingContext2D, s: Surface, model: ScreenModel): Promise<void> {
-    await s.sprite('frame', { x: Layout.textField.x, y: Layout.textField.y, width: 0, height: 0 })
-    await s.sprite('field', Layout.textField, SliceSpecs.field)
-    const field = Layout.textField, h = field.height
-    // A superfície do campo é estática; foco, edição, cursor e texto digitado pertencem à etapa de interação.
+    const field = Layout.textField, h = field.height, warn = model.feedback.fieldHighlight
+    await s.sprite('frame', { x: field.x, y: field.y, width: 0, height: 0 })
+    if (warn) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath()
+      javaRoundRectPath(ctx, grow(field, 1), field.height)
+      ctx.strokeStyle = `rgba(224,58,90,${120 / 255})`; ctx.lineWidth = 7; ctx.stroke(); ctx.restore()
+    }
+    await s.sprite('field', field, SliceSpecs.field)
     pencil(ctx, { x: field.x + h * .36, y: field.y + h / 2 - h * .36, width: h * .72, height: h * .72 })
     // MainScene.textField: x = r.x + 1,25h; largura até r.maxX − 0,7h; baseline pelo centro visual do texto.
-    const hint = model.feedback.placeholder || 'Escreva uma nova tarefa...', hintX = field.x + h * 1.25
-    const hintFont = fit(ctx, hint, secondaryFont(25), field.x + field.width - h * .7 - hintX).font
-    draw(ctx, hint, hintFont, hintX, visualCenterBaseline(ctx, hint, hintFont, field.y + h / 2), model.feedback.fieldHighlight ? '#b02a4a' : PLACEHOLDER)
+    const input = this.view.input, x = field.x + h * 1.25, max = field.x + field.width - h * .7 - x, cy = field.y + h / 2
+    let font = bodyFont(25)
+    if (input.isEmpty()) {
+      const hint = model.feedback.placeholder || 'Escreva uma nova tarefa...'
+      const hintFont = fit(ctx, hint, secondaryFont(25), max).font
+      draw(ctx, hint, hintFont, x, visualCenterBaseline(ctx, hint, hintFont, cy), warn ? '#b02a4a' : PLACEHOLDER)
+    } else {
+      font = fit(ctx, input.text, font, max).font
+      this.selection(ctx, input, font, x, cy - h * .22, h * .44)
+      draw(ctx, input.text, font, x, visualCenterBaseline(ctx, input.text, font, cy), INK)
+    }
+    if (input.focused && this.view.caretVisible) {
+      const cx = x + width(ctx, input.text.slice(0, input.caret), font)
+      ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.moveTo(cx + 1, cy - h * .22); ctx.lineTo(cx + 1, cy + h * .22); ctx.stroke(); ctx.restore()
+    }
     const add = await this.image('buttonAdd'), visual = fitInside(add, Layout.add)
-    await s.sprite('buttonAdd', visual)
+    await s.sprite('buttonAdd', visual, undefined, this.tint('ADD'))
+    if (this.isFocused(action('ADD'))) focusRing(ctx, visual, visual.height)
     centered(ctx, '+ ADD', displayFont(32), moved(scaled(visual, .86), 0, 3), '#fff', '#a0205a', 5)
+  }
+
+  /** Faixa da seleção do <input>, que o navegador não pinta sobre o canvas (o Java não tem seleção). */
+  private selection(ctx: CanvasRenderingContext2D, input: SceneView['input'], font: string, x: number, y: number, height: number): void {
+    if (!input.focused || input.selectionStart === input.selectionEnd) return
+    const from = width(ctx, input.text.slice(0, input.selectionStart), font), to = width(ctx, input.text.slice(0, input.selectionEnd), font)
+    ctx.save(); ctx.fillStyle = 'rgba(142,107,214,0.3)'; ctx.fillRect(x + from, y, to - from, height); ctx.restore()
   }
 
   private async mainPanel(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
@@ -223,10 +377,11 @@ export class MainScene {
   private async tasks(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     await s.sprite('badgeCloud', Layout.mainBadge)
     centered(ctx, `${m.taskPages.current + 1}/${m.taskPages.count}`, displayFont(28), moved(scaled(Layout.mainBadge, .88), 0, 3), '#8a4a10')
-    taskPageButton(ctx, Layout.taskPagePrevious, true, m.taskPages.current > 0)
-    taskPageButton(ctx, Layout.taskPageNext, false, m.taskPages.current + 1 < m.taskPages.count)
+    this.pageButton(ctx, 'TASK_PAGE_PREVIOUS', Layout.taskPagePrevious, true, m.taskPages.current > 0)
+    this.pageButton(ctx, 'TASK_PAGE_NEXT', Layout.taskPageNext, false, m.taskPages.current + 1 < m.taskPages.count)
     for (let i = 0; i < 6; i++) {
       const r = Layout.row(i), task = m.tasks[i]
+      if (this.dirty && !overlaps(grow(r, 8), this.dirty)) continue
       if (!task) {
         ctx.save(); ctx.globalAlpha = .55; await s.sprite('pending', r, SliceSpecs.row); ctx.restore()
         const insetX = 8, insetY = 7
@@ -240,16 +395,29 @@ export class MainScene {
       const row = taskRect(r, task.done)
       await s.sprite(task.done ? 'done' : 'pending', row, SliceSpecs.row)
       const h = r.height, check = task.done ? 'checkMark' : 'check'
-      const checkImg = await this.image(check); const checkSize=h*.55,checkCenterX=r.x+h*.67
-      const checkRect = fitInside(checkImg, { x:checkCenterX-checkSize/2,y:r.y+r.height/2-checkSize/2,width:checkSize,height:checkSize })
-      await s.sprite(check, checkRect)
-      const closeSize=h*.5, close={x:r.x+r.width-h*.45-closeSize,y:r.y+r.height/2-closeSize/2,width:closeSize,height:closeSize}
-      const x = r.x + h * 1.25, max = r.width - h * 2.35
-      const fitted = fitEllipsis(ctx, task.title, bodyFont(26), max, .94)
+      const checkImg = await this.image(check)
+      await this.item(ctx, s, check, fitInside(checkImg, checkRect(r)), action('TOGGLE_TASK', task.id))
+      const x = r.x + h * 1.25, max = taskTitleMax(r)
+      const fitted = taskTitleFit(ctx, task.title, r)
+      // MainScene.taskRow: o letreiro desloca o título inteiro; o recorte não se move.
+      const marquee = this.view.marquee
+      const moving = fitted.truncated && marquee?.taskId === task.id && marqueeStarted(marquee.elapsed)
+      const text = moving ? task.title : fitted.text
+      const textX = moving ? x - marqueeOffset(marquee.elapsed, Math.max(0, width(ctx, text, fitted.font) - max)) : x
       ctx.save(); ctx.beginPath(); ctx.rect(x, r.y + 3, max, r.height - 6); ctx.clip()
-      draw(ctx, fitted.text, fitted.font, x, centeredBaseline(ctx,fitted.font,r.y+r.height/2), task.done ? '#c27a9c' : INK)
-      if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.lineCap = 'round'; ctx.moveTo(x, r.y + r.height / 2 + 1); ctx.lineTo(x + width(ctx, fitted.text, fitted.font), r.y + r.height / 2 + 1); ctx.stroke() }
-      ctx.restore(); await s.sprite('close', close)
+      draw(ctx, text, fitted.font, textX, centeredBaseline(ctx,fitted.font,r.y+r.height/2), task.done ? '#c27a9c' : INK)
+      if (task.done) { ctx.strokeStyle = '#c27a9c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.lineCap = 'round'; ctx.moveTo(textX, r.y + r.height / 2 + 1); ctx.lineTo(textX + width(ctx, text, fitted.font), r.y + r.height / 2 + 1); ctx.stroke() }
+      ctx.restore()
+      await this.item(ctx, s, 'close', closeRect(r), action('DELETE_TASK', task.id))
+    }
+  }
+
+  private pageButton(ctx: CanvasRenderingContext2D, id: ButtonId, r: Rect, left: boolean, enabled: boolean): void {
+    const ui = this.view.interaction, pressed = enabled && ui.isPressed(id)
+    taskPageButton(ctx, r, left, enabled, enabled && ui.isHover(id), pressed)
+    if (this.isFocused(action(id))) {
+      const d = pressed ? 22 : 23
+      focusRing(ctx, { x: r.x + r.width / 2 - d / 2, y: r.y + r.height / 2 - d / 2, width: d, height: d }, d)
     }
   }
 
@@ -266,13 +434,13 @@ export class MainScene {
       draw(ctx, card.title, titleFit.font, x, centeredBaseline(ctx,titleFit.font,r.y+h*.4), INK)
       const descFit = fit(ctx, card.description, bodyFont(18), max)
       draw(ctx, card.description, descFit.font, x, centeredBaseline(ctx,descFit.font,r.y+h*.66), MUTED)
-      const tw=h*.95, centerX=r.x+r.width-h*1.05
-      await s.sprite(card.enabled ? 'toggleOn' : 'toggleOff', { x:centerX-tw/2,y:r.y+h/2-tw*62/240,width:tw,height:tw*62/120 })
+      await this.item(ctx, s, card.enabled ? 'toggleOn' : 'toggleOff', toggleRect(r), action('TOGGLE_OBSERVER', card.key))
     }
   }
 
   private async history(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
-    await s.sprite('buttonClear', Layout.clear, SliceSpecs.pill)
+    await s.sprite('buttonClear', Layout.clear, SliceSpecs.pill, this.tint('CLEAR'))
+    if (this.isFocused(action('CLEAR'))) focusRing(ctx, Layout.clear, Layout.clear.height)
     centered(ctx, 'CLEAR', displayFont(24), scaled(Layout.clear, .86), '#f0447d', '#fff', 4)
     if (!m.history.length || !m.views.historyOn) {
       const r = Layout.row(2); centered(ctx, m.views.historyOn ? 'Nenhum registro ainda' : 'Histórico desligado', secondaryFont(26),
@@ -288,6 +456,18 @@ export class MainScene {
       const text = fit(ctx, item.text, bodyFont(22), max)
       draw(ctx, text.text, text.font, x, centeredBaseline(ctx,text.font,r.y+r.height/2), INK)
     }
+    this.scrollBar(ctx, m)
+  }
+
+  /** MainScene.scrollBar: barra fina, só quando há mais entradas do que linhas. */
+  private scrollBar(ctx: CanvasRenderingContext2D, m: ScreenModel): void {
+    const total = m.history.length
+    if (total <= 6) return
+    const top = Layout.row(0), bottom = Layout.row(5)
+    const x = top.x + top.width + 9, y = top.y, height = bottom.y + bottom.height - y
+    ctx.beginPath(); javaRoundRectPath(ctx, { x, y, width: 6, height }, 6); ctx.fillStyle = `rgba(231,163,189,${140 / 255})`; ctx.fill()
+    const thumb = Math.max(26, height * 6 / total), at = y + (height - thumb) * (m.historyOffset / (total - 6))
+    ctx.beginPath(); javaRoundRectPath(ctx, { x, y: at, width: 6, height: thumb }, 6); ctx.fillStyle = '#8e2a5c'; ctx.fill()
   }
 
   private panel(ctx: CanvasRenderingContext2D, r: Rect, summary: boolean): void {
@@ -335,29 +515,20 @@ export class MainScene {
   }
 
   private async notes(ctx: CanvasRenderingContext2D, m: ScreenModel): Promise<void> {
-    const items = m.littleNotes.items, area = Layout.notesArea
-    if (!items.length) {
-      const empty = { x: area.x + (area.width - 48) / 2, y: area.y + 8, width: area.width - 23, height: 48 }
-      rounded(ctx, empty, 8, '#fff9f8', '#e471a4', 1.8); centered(ctx, 'Deixe um bilhete', secondaryFont(18), empty, MUTED)
+    const items = m.littleNotes.items, adding = m.littleNotes.editingId === NEW_NOTE_ID
+    if (!items.length && !adding) {
+      // MainScene.littleNotes: RoundRectangle2D de arco 8, borda tracejada 4/4.
+      const empty = Layout.emptyNoteRect()
+      ctx.beginPath(); javaRoundRectPath(ctx, empty, 8); ctx.fillStyle = '#fff9f8'; ctx.fill()
+      dashedRoundRect(ctx, empty, 8, [4, 4], '#e471a4', 1.8); centered(ctx, 'Deixe um bilhete', secondaryFont(18), empty, MUTED)
     }
-    const fills = ['#ffc7dc', '#fff0a8', '#dccbff'], borders = ['#e96196', '#d8a52b', '#9273dc'], angles = [2.2, -1.1, .8]
-    items.forEach((item, i) => {
-      const card = { x: area.x + 11.5, y: area.y + 6 + i * 38, width: area.width - 23, height: 34 }
-      ctx.save(); ctx.translate(card.x + card.width / 2, card.y + card.height / 2); ctx.rotate(angles[i % 3]! * Math.PI / 180); ctx.translate(-card.x - card.width / 2, -card.y - card.height / 2)
-      const shadow=noteShadow(card.width,card.height); ctx.drawImage(shadow,Math.round(card.x)-6,Math.round(card.y)-6)
-      rounded(ctx, card, 7, fills[i % 3]!, borders[i % 3], 1.5)
-      ctx.fillStyle = 'rgba(255,255,255,.66)'; ctx.fillRect(card.x + card.width / 2 - 13, card.y - 4.5, 26, 9)
-      ctx.save();ctx.beginPath();ctx.rect(card.x+card.width/2-13,card.y-4.5,26,9);ctx.clip()
-      ctx.strokeStyle=borders[i%3]!;ctx.globalAlpha=110/255;ctx.lineWidth=1;ctx.lineCap='round';ctx.lineJoin='round'
-      for(let x=card.x+card.width/2-13-9;x<card.x+card.width/2+13;x+=6){ctx.beginPath();ctx.moveTo(x,card.y-4.5);ctx.lineTo(x+9,card.y+4.5);ctx.stroke()}ctx.restore()
-      // MainScene.littleNotes: texto em textX = x+9, largura w−18, centrado na largura e pelo centro visual (centerY+1).
-      const noteFont = bodyFont(17), textX = card.x + 9, max = card.width - 18
-      const shown = ellipsize(ctx, item.text, noteFont, max), drawX = textX + (max - width(ctx, shown, noteFont)) / 2
-      ctx.save(); ctx.beginPath(); ctx.rect(textX, card.y + 3, max, card.height - 6); ctx.clip()
-      draw(ctx, shown, noteFont, drawX, visualCenterBaseline(ctx, shown, noteFont, card.y + card.height / 2 + 1), INK); ctx.restore(); ctx.restore()
-    })
-    // LittleNotesModel.canAdd(): menos de três bilhetes e nenhum sendo criado.
-    if (items.length < 3 && m.littleNotes.editingId !== '__new_note__') noteAddButton(ctx, Layout.noteAddRect(items.length))
+    items.forEach((item, i) => this.note(ctx, i, item.id, item.text, m.littleNotes.editingId === item.id))
+    if (adding) this.note(ctx, items.length, NEW_NOTE_ID, '', true)
+    if (canAddNote(m)) {
+      const add = Layout.noteAddRect(items.length)
+      noteAddButton(ctx, add)
+      if (this.isFocused(action('NOTE_ADD'))) focusRing(ctx, add, add.height)
+    }
     const label = Layout.notesLabel, achievement = Layout.achievementLabel
     const centerTitle = achievement.y + achievement.height * .25, centerSubtitle = achievement.y + achievement.height * .75
     // littleNotes(): palavra + coração procedural formam um grupo centralizado em NOTES_LABEL.
@@ -367,6 +538,51 @@ export class MainScene {
     proceduralHeart(ctx, tx + titleWidth + titleGap + heartRadius, centerTitle, heartRadius, 'rgb(255,120,170)')
     const count = items.length === 0 ? 'nenhum ainda' : `${items.length} ${items.length === 1 ? 'bilhetinho' : 'bilhetinhos'}`
     centered(ctx, count, secondaryFont(20), { ...label, y: centerSubtitle - 11, height: 22 }, MUTED)
+  }
+
+  /** MainScene.drawNote. */
+  private note(ctx: CanvasRenderingContext2D, index: number, id: string, text: string, editing: boolean): void {
+    const fills = ['#ffc7dc', '#fff0a8', '#dccbff'], borders = ['#e96196', '#d8a52b', '#9273dc'], angles = [2.2, -1.1, .8]
+    const card = Layout.noteRect(index), fill = fills[index % 3]!, border = borders[index % 3]!
+    ctx.save(); ctx.translate(card.x + card.width / 2, card.y + card.height / 2); ctx.rotate(angles[index % 3]! * Math.PI / 180); ctx.translate(-card.x - card.width / 2, -card.y - card.height / 2)
+    const shadow = noteShadow(card.width, card.height); ctx.drawImage(shadow, Math.round(card.x) - 6, Math.round(card.y) - 6)
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.beginPath(); javaRoundRectPath(ctx, card, 7); ctx.fillStyle = fill; ctx.fill()
+    ctx.strokeStyle = border; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore()
+    ctx.fillStyle = 'rgba(255,255,255,.66)'; ctx.fillRect(card.x + card.width / 2 - 13, card.y - 4.5, 26, 9)
+    ctx.save(); ctx.beginPath(); ctx.rect(card.x + card.width / 2 - 13, card.y - 4.5, 26, 9); ctx.clip()
+    ctx.strokeStyle = border; ctx.globalAlpha = 110 / 255; ctx.lineWidth = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    for (let x = card.x + card.width / 2 - 13 - 9; x < card.x + card.width / 2 + 13; x += 6) { ctx.beginPath(); ctx.moveTo(x, card.y - 4.5); ctx.lineTo(x + 9, card.y + 4.5); ctx.stroke() }
+    ctx.restore()
+    const ui = this.view.interaction, input = this.view.noteInput
+    const hovered = ui.isHoverItem(action('NOTE_EDIT', id)) || ui.isHoverItem(action('NOTE_DELETE', id))
+    const controls = editing || hovered || this.isFocused(action('NOTE_DELETE', id))
+    // MainScene.drawNote: texto em textX = x+9, centrado na largura útil e pelo centro visual (centerY+1);
+    // em edição, rola o bastante para o cursor ficar visível.
+    const font = bodyFont(17), textX = card.x + 9, max = card.width - (controls ? 39 : 18)
+    const shown = editing ? input.text : ellipsize(ctx, text, font, max)
+    const caret = editing ? width(ctx, input.text.slice(0, input.caret), font) : 0
+    const drawX = editing ? textX - Math.max(0, caret - max + 4) : textX + (max - width(ctx, shown, font)) / 2
+    const centerY = card.y + card.height / 2
+    ctx.save(); ctx.beginPath(); ctx.rect(textX, card.y + 3, max, card.height - 6); ctx.clip()
+    if (editing) this.selection(ctx, input, font, drawX, centerY - 9, 18)
+    draw(ctx, shown, font, drawX, visualCenterBaseline(ctx, shown, font, centerY + 1), INK)
+    if (editing && input.focused && this.view.caretVisible) {
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.7; ctx.lineCap = 'square'
+      ctx.beginPath(); ctx.moveTo(drawX + caret + 1, centerY - 9); ctx.lineTo(drawX + caret + 1, centerY + 9); ctx.stroke()
+    }
+    ctx.restore()
+    const close = noteCloseVisualRect(card)
+    if (controls) {
+      ctx.save(); ctx.beginPath(); ctx.ellipse(close.x + 7.5, close.y + 7.5, 7.5, 7.5, 0, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(255,255,255,${220 / 255})`; ctx.fill()
+      ctx.strokeStyle = '#8e2a5c'; ctx.lineWidth = 1.3; ctx.lineCap = 'square'; ctx.lineJoin = 'miter'; ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(close.x + 4.5, close.y + 4.5); ctx.lineTo(close.x + 10.5, close.y + 10.5)
+      ctx.moveTo(close.x + 10.5, close.y + 4.5); ctx.lineTo(close.x + 4.5, close.y + 10.5); ctx.stroke(); ctx.restore()
+    }
+    ctx.restore()
+    if (this.isFocused(action('NOTE_EDIT', id))) focusRing(ctx, card, 8)
+    else if (this.isFocused(action('NOTE_DELETE', id))) focusRing(ctx, close, 8)
   }
 
   private label(ctx: CanvasRenderingContext2D, r: Rect, title: string, subtitle: string): void {
@@ -384,10 +600,12 @@ export class MainScene {
     }
     const fr=Layout.footerMessage, footerGradient=ctx.createLinearGradient(0,fr.y,0,fr.y+fr.height);footerGradient.addColorStop(0,'#fffdfb');footerGradient.addColorStop(1,'#ffecea')
     rounded(ctx,fr,fr.height,footerGradient,'#8e2a5c',2.4)
-    const msg = (model.feedback.notice || model.footerMessage || 'Escreva uma nova tarefa...').replaceAll('✓','✔')
+    // MainScene.staticFooter: sem aviso nem evento, FooterRotation.EMPTY na cor de marcador.
+    const empty = !model.feedback.notice && !model.footerMessage
+    const msg = (model.feedback.notice || model.footerMessage || 'Nenhum evento ainda').replaceAll('✓','✔')
     const fitted = fit(ctx, msg, bodyFont(23), Layout.footerMessage.width - 60)
     ctx.save();ctx.beginPath();ctx.rect(fr.x+fr.height*.55,fr.y+3,fr.width-fr.height*1.1,fr.height-6);ctx.clip()
-    draw(ctx, fitted.text, fitted.font, fr.x + fr.height * .55, fr.y + fr.height * .62, model.feedback.warning ? '#b02a4a' : INK);ctx.restore()
+    draw(ctx, fitted.text, fitted.font, fr.x + fr.height * .55, fr.y + fr.height * .62, model.feedback.notice && model.feedback.warning ? '#b02a4a' : empty ? PLACEHOLDER : INK);ctx.restore()
     if (model.newAchievement) {
       await s.sprite('buttonNew',Layout.newBadge)
       centered(ctx,'NOVA!',displayFont(25),scaled(Layout.newBadge,.9),'#8a3a10')

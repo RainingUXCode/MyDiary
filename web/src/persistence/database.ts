@@ -123,6 +123,7 @@ export class IndexedDbDatabase implements DatabasePort {
 
 export class MemoryDatabase implements DatabasePort {
   private readonly values = new Map<string, RecordValue>()
+  private queue: Promise<unknown> = Promise.resolve()
   async get<T>(key: string): Promise<StoredRecord<T> | undefined> {
     const value = this.values.get(key)
     return value ? { key, ...structuredClone(value) as RecordValue } as StoredRecord<T> : undefined
@@ -140,7 +141,13 @@ export class MemoryDatabase implements DatabasePort {
       return next
     })
   }
-  async transaction<T>(operation: (tx: DatabaseTransaction) => T | Promise<T>): Promise<T> {
+  /** Uma transação de escrita por vez, como no IndexedDB: sem isso, gravações simultâneas se apagam. */
+  transaction<T>(operation: (tx: DatabaseTransaction) => T | Promise<T>): Promise<T> {
+    const result = this.queue.then(() => this.run(operation))
+    this.queue = result.catch(() => undefined)
+    return result
+  }
+  private async run<T>(operation: (tx: DatabaseTransaction) => T | Promise<T>): Promise<T> {
     const draft = new Map([...this.values].map(([key, value]) => [key, structuredClone(value)]))
     const tx: DatabaseTransaction = {
       get: async (key) => draft.get(key),

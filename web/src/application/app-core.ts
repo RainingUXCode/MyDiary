@@ -92,6 +92,11 @@ export class AppCore {
   async flush(): Promise<void> { await this.saveQueue.flush(); await this.settingsRepository.flush(); await this.notes.flush() }
   lastSaveError(): PersistenceError | undefined { return this.saveQueue.lastError() }
   lastSettingsSaveError(): PersistenceError | undefined { return this.settingsRepository.lastError() }
+  /** Avisa o resultado de cada gravação assíncrona do estado e das preferências. */
+  onSaveResult(listener: (kind: 'state' | 'settings', error: PersistenceError | undefined) => void): void {
+    this.saveQueue.onError(error => listener('state', error))
+    this.settingsRepository.onError(error => listener('settings', error))
+  }
   setObserverEnabled(kind: ObserverKind, enabled: boolean): void { this.observers.setEnabled(kind, enabled) }
   snapshot(): AppSnapshot {
     const domain: DomainState = this.service ? this.service.domainState() : domainState([], [])
@@ -125,6 +130,7 @@ class AppSettingsRepository {
   }
   enqueue(value: ObserverPreferences): void { this.queuedValue = value; this.queue.enqueue(value) }
   lastError(): PersistenceError | undefined { return this.queue.lastError() }
+  onError(listener: (error: PersistenceError | undefined) => void): void { this.queue.onError(listener) }
   flush(): Promise<void> { return this.queue.flush() }
 }
 

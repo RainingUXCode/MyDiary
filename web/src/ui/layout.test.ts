@@ -32,3 +32,12 @@ describe('layout da cena Java', () => {
     expect([two.backingWidth, two.backingHeight]).toEqual([3840, 2160])
   })
 })
+
+describe('convite de bilhete vazio', () => {
+  it('é centrado na área dos bilhetes com a largura dos cartões', () => {
+    const empty = Layout.emptyNoteRect(), card = Layout.noteRect(0)
+    expect(empty.x).toBe(card.x)
+    expect(empty.width).toBe(card.width)
+    expect(empty).toMatchObject({ y: Layout.notesArea.y + 8, height: 48 })
+  })
+})

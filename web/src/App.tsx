@@ -1,45 +1,84 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import defaultScreen from '../tests/fixtures/java/screens/default-empty.json'
+import { AppCore } from './application/app-core'
+import { BrowserIdGenerator, SystemClock } from './application/ports'
+import { IndexedDbDatabase } from './persistence/database'
 import type { ScreenModel } from './ui/screen-model'
 import { MainScene } from './ui/main-scene'
+import { mountNotebook } from './ui/notebook-view'
 import { SpriteCache } from './ui/sprite-cache'
 import { createPaintCoalescer } from './ui/paint-coalescer'
 
 const visualIds = new Set(['tasks-notes-max', 'observers-notes-max', 'history-notes-max', 'tasks-six', 'observers-one-off', 'notes-partial'])
 
-export default function App() {
+const describe = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+let core: Promise<AppCore> | undefined
+/** Um único núcleo por página (o StrictMode monta os efeitos duas vezes). */
+function openCore(): Promise<AppCore> {
+  core ??= AppCore.open({ database: new IndexedDbDatabase(), ids: new BrowserIdGenerator(), clock: new SystemClock() }).then(app => {
+    // MainWindow.showStartupMessages: avisos da partida num diálogo.
+    if (app.startupMessages.length) window.alert(app.startupMessages.join('\n\n'))
+    return app
+  })
+  return core
+}
+
+/** O app: canvas, os campos transparentes e o aviso para leitores de tela. */
+function Notebook() {
+  const root = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const scene = useRef(new MainScene(new SpriteCache()))
-  const requestedVisualState = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('state') : null
-  const [model, setModel] = useState<ScreenModel>(defaultScreen as ScreenModel)
-  const [loadedVisualState, setLoadedVisualState] = useState<string | null>(null)
+  const taskField = useRef<HTMLInputElement>(null)
+  const noteField = useRef<HTMLInputElement>(null)
+  const announcer = useRef<HTMLParagraphElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const painter = useRef(createPaintCoalescer(e => setError(e instanceof Error ? e.message : String(e))))
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return
-    const stateId = new URLSearchParams(window.location.search).get('state')
-    if (!stateId || !visualIds.has(stateId)) return
-    void fetch(`/__visual_state/${stateId}.json`).then(async response => {
-      if (!response.ok) throw new Error(`Estado visual indisponível: ${stateId}`)
-      setModel(await response.json() as ScreenModel)
-      setLoadedVisualState(stateId)
-    }).catch(e => setError(e instanceof Error ? e.message : String(e)))
+    let unmount: (() => void) | undefined, cancelled = false
+    openCore().then(app => {
+      if (cancelled) return
+      unmount = mountNotebook({
+        root: root.current!, canvas: canvas.current!, taskField: taskField.current!, noteField: noteField.current!, announcer: announcer.current!,
+      }, app, e => setError(describe(e)))
+    }).catch(e => setError(describe(e)))
+    return () => { cancelled = true; unmount?.() }
   }, [])
+
+  const field = { type: 'text', className: 'canvas-field', autoComplete: 'off', spellCheck: false, tabIndex: -1 } as const
+  return <main ref={root} className="canvas-viewport">
+    <canvas ref={canvas} tabIndex={0} aria-label="MyDiary" />
+    <input ref={taskField} {...field} aria-label="Nova tarefa" data-field="task" />
+    <input ref={noteField} {...field} aria-label="Texto do bilhete" data-field="note" />
+    <p ref={announcer} className="visually-hidden" aria-live="polite" />
+    {error && <output className="render-error">{error}</output>}
+  </main>
+}
+
+/** Só em desenvolvimento: tela estática de um estado das referências visuais, sem interação. */
+function VisualState({ id }: { id: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const scene = useRef(new MainScene(new SpriteCache()))
+  const [model, setModel] = useState<ScreenModel | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const painter = useRef(createPaintCoalescer(e => setError(describe(e))))
+
+  useEffect(() => {
+    if (!visualIds.has(id)) return
+    void fetch(`/__visual_state/${id}.json`).then(async response => {
+      if (!response.ok) throw new Error(`Estado visual indisponível: ${id}`)
+      setModel(await response.json() as ScreenModel)
+    }).catch(e => setError(describe(e)))
+  }, [id])
 
   const paint = useCallback(() => {
     const node = canvas.current
-    if (!node) return
-    if (requestedVisualState && loadedVisualState !== requestedVisualState) return
+    if (!node || !model) return
     node.dataset.ready = 'false'
-    // MainScene.paint é assíncrono e não pode se sobrepor no mesmo canvas. Pedidos feitos durante
-    // uma pintura são coalescidos: só o último roda depois dela; os intermediários são descartados.
     const coalescer = painter.current
     coalescer.request(async () => {
       await scene.current.paint(node, model)
       if (!coalescer.hasPending()) node.dataset.ready = 'true'
     })
-  }, [model, requestedVisualState, loadedVisualState])
+  }, [model])
 
   useEffect(() => {
     const node = canvas.current
@@ -57,8 +96,13 @@ export default function App() {
     }
   }, [paint])
 
-  return <main className="canvas-viewport" data-render-state={model.mode} {...(import.meta.env.DEV ? { 'data-visual-state': loadedVisualState ?? '' } : {})}>
-    <canvas ref={canvas} aria-label={`MyDiary ${model.mode}`} />
+  return <main className="canvas-viewport" data-render-state={model?.mode} data-visual-state={model ? id : ''}>
+    <canvas ref={canvas} aria-label={`MyDiary ${model?.mode ?? ''}`} />
     {error && <output className="render-error">{error}</output>}
   </main>
+}
+
+export default function App() {
+  const visualState = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('state') : null
+  return visualState ? <VisualState id={visualState} /> : <Notebook />
 }

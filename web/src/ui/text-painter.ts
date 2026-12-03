@@ -38,15 +38,23 @@ export function deviceScale(ctx: CanvasRenderingContext2D): number {
 }
 
 /**
- * Avanço de cada glifo como no Java2D com métricas fracionárias desligadas: mede com a fonte em
- * tamanho × S, arredonda em pixels do dispositivo e volta ao espaço lógico (round(avanço·S)/S).
- * Kerning e ligaturas ficam desligados porque cada code point é medido sozinho.
+ * Avanço de cada glifo como no Java2D com métricas fracionárias desligadas: arredonda em pixels do
+ * dispositivo e volta ao espaço lógico (round(avanço·S)/S). Na Cloud Soft o avanço vem da tabela hmtx
+ * e passa pelo mesmo ponto fixo 26.6 do FreeType antes de arredondar (10,4976 px → 10,5 → 11); nos
+ * demais casos é medido no canvas em tamanho × S. Kerning e ligaturas ficam desligados porque cada
+ * code point é tratado sozinho.
  */
 export function advances(ctx: CanvasRenderingContext2D, text: string, font: string): number[] {
   prepareTextContext(ctx)
   const s = deviceScale(ctx)
-  ctx.font = withFontSize(font, fontSize(font) * s)
-  const result = [...text].map(glyph => Math.round(ctx.measureText(glyph).width) / s)
+  const yScale = font.includes(FONT_FAMILY) ? freetypeScale(fontSize(font), s) : undefined
+  let measured = false
+  const result = [...text].map(glyph => {
+    const units = yScale === undefined ? undefined : outlines.advances[glyph.codePointAt(0) as number]
+    if (units !== undefined) return Math.round(Math.floor((units * (yScale as number) + 32768) / 65536) / 64) / s
+    if (!measured) { ctx.font = withFontSize(font, fontSize(font) * s); measured = true }
+    return Math.round(ctx.measureText(glyph).width) / s
+  })
   ctx.font = font
   return result
 }
@@ -168,6 +176,12 @@ export function draw(ctx: CanvasRenderingContext2D, text: string, font: string, 
 const CLOUD_SOFT_VERTICAL = { unitsPerEm: 1000, ascender: 920, descender: 410 } as const
 const f32 = Math.fround
 
+/** FreeType: tamanho do dispositivo (tamanho×S) truncado em 26.6 e y_scale = FT_DivFix(tamanho, unitsPerEm). */
+function freetypeScale(size: number, scale: number): number {
+  const size26 = Math.trunc(f32(f32(size) * scale) * 64)
+  return Math.floor((size26 * 65536 + CLOUD_SOFT_VERTICAL.unitsPerEm / 2) / CLOUD_SOFT_VERTICAL.unitsPerEm)
+}
+
 /**
  * FontMetrics.getAscent/getDescent do Java com FreeType: tamanho do dispositivo (tamanho×S) em 26.6,
  * y_scale = FT_DivFix(tamanho26.6, unitsPerEm), métrica = unidades·y_scale/2^16/64, volta a /S e
@@ -175,8 +189,7 @@ const f32 = Math.fround
  */
 export function javaFontMetrics(ctx: CanvasRenderingContext2D, font: string): { ascent: number; descent: number } {
   const s = deviceScale(ctx)
-  const size26 = Math.trunc(f32(f32(fontSize(font)) * s) * 64)
-  const yScale = Math.floor((size26 * 65536 + CLOUD_SOFT_VERTICAL.unitsPerEm / 2) / CLOUD_SOFT_VERTICAL.unitsPerEm)
+  const yScale = freetypeScale(fontSize(font), s)
   const metric = (units: number) => Math.trunc(f32(f32(JAVA_METRIC_ROUNDING_UP) + f32(units * yScale / 65536 / 64 / s)))
   return { ascent: metric(CLOUD_SOFT_VERTICAL.ascender), descent: metric(CLOUD_SOFT_VERTICAL.descender) }
 }
