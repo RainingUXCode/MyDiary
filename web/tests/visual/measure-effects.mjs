@@ -1,9 +1,11 @@
 /*
  * Custo de cada quadro das animações (Chromium headless, 1397x742): DPR 1 e 2, CPU normal e 4× mais lenta (CDP).
- * Um quadro = MainScene.paint (redesenho parcial) + canvas sobreposto, com getImageData de 1 px para esvaziar a fila.
- * "Frio" é a primeira passagem, com bitmaps ainda não escalados; "aquecido" são as três seguintes.
- * Compara o p95 aquecido com o orçamento de docs/etapa7-plan.md. Só relata: nada reprova.
- * Uso: node tests/visual/measure-effects.mjs
+ * Um quadro = MainScene.paint (redesenho parcial) + canvas sobreposto, com getImageData de 1 px para esvaziar a fila
+ * (o tempo é anotado em duas partes: pintura e esvaziamento). Cada execução usa uma página nova: uma passagem "fria"
+ * (bitmaps ainda não escalados) e uma "aquecida", a que vale. Os casos são intercalados entre as execuções.
+ * De cada execução saem mediana e p95 dos quadros; o caso é a mediana das execuções, com a dispersão do p95.
+ * Compara com o orçamento de docs/etapa7-plan.md. Só relata: nada reprova.
+ * Uso: node tests/visual/measure-effects.mjs   (RUNS=15, MEASURE_ROOT=outra cópia de web/, MEASURE_OUT=pasta, ONLY=trecho)
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -11,8 +13,9 @@ import path from 'node:path'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 
-const root = process.cwd(), PORT = 4191, W = 1397, H = 742
-const out = path.join(root, 'tests/visual/reports/etapa7')
+const root = path.resolve(process.env.MEASURE_ROOT ?? process.cwd()), PORT = 4191, W = 1397, H = 742
+const out = path.resolve(process.env.MEASURE_OUT ?? 'tests/visual/reports/etapa7')
+const RUNS = Number(process.env.RUNS ?? 15)
 const model = JSON.parse(await readFile(path.join(root, 'tests/fixtures/java/screens/tasks-notes-max.json'), 'utf8'))
 const player = JSON.parse(await readFile(path.join(root, 'tests/reference-java/etapa6-states.json'), 'utf8')).find(s => s.id === 'footer-playing').player
 const LIGHT = { normal: 8, slow: 33 }, HEAVY = { normal: 16, slow: 50 }
@@ -76,47 +79,77 @@ async function measure(page, kind) {
         const list = layer.active(), effects = list.length ? { list, now: clock } : undefined
         await scene.paint(canvas, model, { ...restingView(), footer, effects })
         await celebrations.paint(overlay, model, effects)
+        const painted = performance.now()
         flush()
-        times.push(performance.now() - began)
+        const ended = performance.now()
+        times.push({ ms: ended - began, paint: painted - began, flush: ended - painted })
       }
       clock = from + duration
       return times
     }
-    const cold = await pass(), warm = []
-    for (let i = 0; i < 3; i++) warm.push(...await pass())
-    return { cold, warm }
+    await celebrations.warm?.(overlay) // o app prepara a primeira comemoração depois de abrir
+    const cold = await pass()
+    return { cold, warm: await pass() }
   }, [model, player, kind])
 }
 
-const percentile = (values, p) => { const s = [...values].sort((a, b) => a - b); return Math.round(s[Math.min(s.length - 1, Math.ceil(s.length * p) - 1)] * 10) / 10 }
-const server = await createServer({ configFile: path.join(root, 'vite.config.ts'), logLevel: 'silent', server: { host: '127.0.0.1', port: PORT, strictPort: true } })
-const rows = []
+const percentile = (values, p) => { const s = [...values].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.max(0, Math.ceil(s.length * p) - 1))] }
+const round = value => Math.round(value * 10) / 10
+const cases = []
+for (const dpr of [1, 2]) for (const cpu of [1, 4]) for (const scenario of SCENARIOS) {
+  if (!process.env.ONLY || scenario.id.includes(process.env.ONLY)) cases.push({ dpr, cpu, scenario, runs: [] })
+}
+const summary = c => {
+  const of = key => c.runs.map(r => r[key]), p95s = of('p95'), p95 = percentile(p95s, .5)
+  const budget = c.cpu === 1 ? c.scenario.budget.normal : c.scenario.budget.slow
+  return { scenario: c.scenario.id, dpr: c.dpr, cpu: c.cpu, runs: c.runs.length, median: round(percentile(of('median'), .5)), p95: round(p95),
+    p95Min: round(Math.min(...p95s)), p95Max: round(Math.max(...p95s)), p95Q1: round(percentile(p95s, .25)), p95Q3: round(percentile(p95s, .75)),
+    spread: Math.round((percentile(p95s, .75) - percentile(p95s, .25)) / 2 / p95 * 100),
+    worst: Math.round(Math.max(...p95s.map(v => Math.abs(v - p95))) / p95 * 100),
+    paint: round(percentile(of('paint'), .5)), flush: round(percentile(of('flush'), .5)),
+    coldMax: round(percentile(of('coldMax'), .5)), coldWorst: round(Math.max(...of('coldMax'))), budget, within: p95 <= budget }
+}
+const server = await createServer({ root, configFile: path.join(root, 'vite.config.ts'), logLevel: 'silent', server: { host: '127.0.0.1', port: PORT, strictPort: true } })
+await mkdir(out, { recursive: true })
 let version
+const save = async () => {
+  const rows = cases.filter(c => c.runs.length).map(summary)
+  const machine = `Chromium ${version} headless; ${os.cpus()[0].model.trim()}; ${os.type()} ${os.release()}`
+  await writeFile(path.join(out, 'performance.json'), JSON.stringify({ machine, rows, runs: cases.map(c => ({ scenario: c.scenario.id, dpr: c.dpr, cpu: c.cpu, runs: c.runs })) }) + '\n')
+  const table = rows.map(r => `| ${r.scenario} | ${r.dpr} | ${r.cpu}× | ${r.median} | ${r.p95} | ${r.p95Q1}–${r.p95Q3} | ${r.p95Min}–${r.p95Max} | ±${r.spread}% | ${r.paint} + ${r.flush} | ${r.coldMax} (${r.coldWorst}) | ${r.budget} | ${r.within ? 'sim' : '**não**'} |`)
+  await writeFile(path.join(out, 'performance.md'), `# Etapa 7 — custo por quadro (ms)
+
+${machine}. Gerado por tests/visual/measure-effects.mjs: ${RUNS} execuções por caso, página nova em cada uma.
+Mediana e p95 são medianas das execuções; "±" é metade da faixa interquartil do p95; "pintura + esvaziamento" são as medianas de cada parte.
+
+| Animação | DPR | CPU | mediana | p95 | p95 quartis | p95 mín–máx | ± | pintura + esvaz. | máx frio (pior) | orçamento | dentro |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+${table.join('\n')}
+`)
+  return rows
+}
 try {
   await server.listen()
   const browser = await chromium.launch(); version = browser.version()
-  for (const dpr of [1, 2]) for (const cpu of [1, 4]) for (const scenario of SCENARIOS) {
-    const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr })
-    const page = await context.newPage()
-    await page.goto(`http://127.0.0.1:${PORT}/tests/browser/index.html`)
-    const cdp = await context.newCDPSession(page)
-    await measure(page, scenario.kind) // compila os módulos no Vite; descartado
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu })
-    const { cold, warm } = await measure(page, scenario.kind)
-    const budget = cpu === 1 ? scenario.budget.normal : scenario.budget.slow
-    const row = { scenario: scenario.id, dpr, cpu, frames: warm.length, median: percentile(warm, .5), p95: percentile(warm, .95), max: percentile(warm, 1),
-      coldP95: percentile(cold, .95), coldMax: percentile(cold, 1), budget, within: percentile(warm, .95) <= budget }
-    rows.push(row)
-    console.log(`DPR ${dpr} CPU ${cpu}× ${scenario.id}: p95 ${row.p95} ms (orçamento ${budget}) frio máx ${row.coldMax}`)
-    await context.close()
+  for (let run = 0; run < RUNS; run++) {
+    for (const c of cases) {
+      const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: c.dpr })
+      const page = await context.newPage()
+      await page.goto(`http://127.0.0.1:${PORT}/tests/browser/index.html`)
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: c.cpu })
+      const { cold, warm } = await measure(page, c.scenario.kind)
+      c.runs.push({ median: percentile(warm.map(f => f.ms), .5), p95: percentile(warm.map(f => f.ms), .95), max: Math.max(...warm.map(f => f.ms)),
+        paint: percentile(warm.map(f => f.paint), .5), flush: percentile(warm.map(f => f.flush), .5), coldMax: Math.max(...cold.map(f => f.ms)),
+        frames: warm.map(f => [round(f.paint), round(f.flush)]) })
+      await context.close()
+    }
+    await save()
+    console.log(`execução ${run + 1}/${RUNS} ${new Date().toISOString()}`)
   }
   await browser.close()
 } finally {
   await server.close()
 }
-await mkdir(out, { recursive: true })
-const machine = `Chromium ${version} headless; ${os.cpus()[0].model.trim()}; ${os.type()} ${os.release()}`
-await writeFile(path.join(out, 'performance.json'), JSON.stringify({ machine, rows }, null, 2) + '\n')
-const table = rows.map(r => `| ${r.scenario} | ${r.dpr} | ${r.cpu}× | ${r.median} | ${r.p95} | ${r.max} | ${r.coldMax} | ${r.budget} | ${r.within ? 'sim' : '**não**'} |`)
-await writeFile(path.join(out, 'performance.md'), `# Etapa 7 — custo por quadro (ms)\n\n${machine}. Gerado por tests/visual/measure-effects.mjs.\n\n| Animação | DPR | CPU | mediana | p95 | máx | máx frio | orçamento (p95) | dentro |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n${table.join('\n')}\n`)
+const rows = await save()
 console.log(`${rows.filter(r => !r.within).length} de ${rows.length} fora do orçamento`)

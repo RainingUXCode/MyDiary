@@ -82,6 +82,17 @@ const completionBurst = (ctx: CanvasRenderingContext2D, row: Rect, p: number): v
       Math.max(1.5, 7 * (1 - p)), withAlpha(k % 2 === 0 ? '255,214,77' : '255,143,184', 1 - p))
   }
 }
+/** Folga das regiões de efeito: antisserrilhado, anel de foco e hover da linha. */
+const EFFECT_MARGIN = 8
+/** Tudo o que um efeito de linha pinta nesta linha, do começo ao fim dele. */
+export function rowEffectArea(kind: EffectKind, row: Rect): Rect {
+  const area = grow(row, EFFECT_MARGIN)
+  if (kind === 'TASK_CREATED') return { ...area, height: area.height + 14 } // a linha sobe 14 px até o lugar
+  if (kind === 'TASK_DELETED') return { ...area, width: area.width + 44 } // o fantasma sai 44 px para a direita
+  // Concluída: a linha e as faíscas, que chegam a 46 px além da meia caixa e têm até 7 px de raio.
+  const check = checkRect(row), reach = check.width / 2 + 8 + 38 + 7 + 2
+  return union(area, grow({ x: check.x + check.width / 2, y: check.y + check.height / 2, width: 0, height: 0 }, reach))
+}
 /** ProceduralArt.sparkleCluster. */
 const sparkleCluster = (ctx: CanvasRenderingContext2D, cx: number, cy: number): void => {
   sparkle(ctx, cx, cy, 13, '#ffd64d'); sparkle(ctx, cx + 12, cy - 12, 7, '#ffe48a')
@@ -188,8 +199,20 @@ const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.widt
 const within = (inner: Rect, outer: Rect) => inner.x >= outer.x && inner.y >= outer.y
   && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
 
+const union = (a: Rect, b: Rect): Rect => {
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y)
+  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y }
+}
+/** Regiões que se cruzam viram uma só: uma rajada de efeitos não pinta a mesma área várias vezes. */
+const merged = (rects: readonly Rect[]): Rect[] => rects.reduce<Rect[]>((all, rect) => {
+  let next = rect
+  for (let i = all.findIndex(other => overlaps(other, next)); i >= 0; i = all.findIndex(other => overlaps(other, next))) next = union(next, all.splice(i, 1)[0]!)
+  all.push(next)
+  return all
+}, [])
+
 /** Uma região da tela e o resumo de tudo que decide a aparência dela. */
-interface Watch { readonly key: string; readonly rect: Rect; readonly state: string }
+interface Watch { readonly key: string; readonly rect: Rect; readonly state: string; readonly rowEffect?: boolean }
 
 function watches(model: ScreenModel, view: SceneView): Watch[] {
   const ui = view.interaction
@@ -219,11 +242,15 @@ function watches(model: ScreenModel, view: SceneView): Watch[] {
   }
   // Efeitos: chaves fixas, estado nulo em repouso (uma região que sumisse não seria refeita).
   const effects = view.effects
-  const rowEffects = model.mode === 'TASKS' && !playlistOpen(model) && effects?.list.some(effect => ROW_EFFECTS.includes(effect.kind))
-  result.push(['rowEffects', SECTION.main, rowEffects ? effects!.now : null])
+  const rows = model.mode === 'TASKS' && !playlistOpen(model) ? effects : undefined
+  const rowEffects: Watch[] = []
+  for (let i = 0; i < 6; i++) for (const kind of ROW_EFFECTS) {
+    const here = rows?.list.some(effect => effect.kind === kind && (kind === 'TASK_DELETED' ? effect.slot === i : effect.key === model.tasks[i]?.id))
+    rowEffects.push({ key: `${kind}${i}`, rect: rowEffectArea(kind, Layout.row(i)), state: JSON.stringify(here ? rows!.now : null), rowEffect: true })
+  }
   const bounce = quantize(medalBounce(effects))
   result.push(['medalBounce', grow(Layout.achievementTile, 45), bounce === 1 ? null : bounce])
-  return result.map(([key, rect, state]) => ({ key, rect, state: JSON.stringify(state) }))
+  return [...result.map(([key, rect, state]) => ({ key, rect, state: JSON.stringify(state) })), ...rowEffects]
 }
 
 export class MainScene {
@@ -273,7 +300,8 @@ export class MainScene {
     } else {
       const changed = next.filter(watch => frame!.states.get(watch.key) !== watch.state)
       // Uma região que desapareceu (fim da edição de um bilhete) está contida na do Resumo.
-      const rects = changed.map(watch => watch.rect)
+      const effectRects = merged(changed.filter(watch => watch.rowEffect).map(watch => watch.rect))
+      const rects = [...changed.filter(watch => !watch.rowEffect).map(watch => watch.rect), ...effectRects]
         .filter((rect, i, all) => !all.some((other, j) => j !== i && within(rect, other) && (!within(other, rect) || j < i)))
       for (const rect of rects) {
         const x0 = Math.max(0, Math.floor(dpr * (offX + rect.x * scale))), y0 = Math.max(0, Math.floor(dpr * (offY + rect.y * scale)))
@@ -421,7 +449,8 @@ export class MainScene {
     const latest = (id: string, kind: EffectKind) => effects?.list.findLast(effect => effect.kind === kind && effect.key === id)
     for (let i = 0; i < 6; i++) {
       const r = Layout.row(i), task = m.tasks[i]
-      const skipped = this.dirty !== undefined && !overlaps(grow(r, 8), this.dirty)
+      const reach = effects && task && latest(task.id, 'TASK_CREATED') ? rowEffectArea('TASK_CREATED', r) : grow(r, EFFECT_MARGIN)
+      const skipped = this.dirty !== undefined && !overlaps(reach, this.dirty)
       if (!task) { if (!skipped) await this.emptySlot(ctx, s, r, 'espaço livre'); continue }
       const created = latest(task.id, 'TASK_CREATED'), completed = latest(task.id, 'TASK_COMPLETED')
       const p = completed ? progressAt(completed, effects!.now) : 0
@@ -432,16 +461,19 @@ export class MainScene {
         await this.taskRow(ctx, s, moved(r, 0, (1 - e) * 14), task, pop, true)
         ctx.restore()
       }
-      if (completed) completionBurst(ctx, r, p) // as faíscas passam da linha: o recorte decide o que aparece
+      // As faíscas passam da linha: valem pela área delas, mesmo com a linha fora do recorte.
+      if (completed && this.touches(rowEffectArea('TASK_COMPLETED', r))) completionBurst(ctx, r, p)
     }
     for (const effect of effects?.list ?? []) {
-      if (effect.kind !== 'TASK_DELETED' || effect.slot >= 6) continue
+      if (effect.kind !== 'TASK_DELETED' || effect.slot >= 6 || !this.touches(rowEffectArea('TASK_DELETED', Layout.row(effect.slot)))) continue
       const p = progressAt(effect, effects!.now)
       ctx.save(); ctx.globalAlpha = .9 * (1 - p)
       await this.taskRow(ctx, s, moved(Layout.row(effect.slot), easeOutCubic(p) * 44, 0), effect.ghost!, 1, false)
       ctx.restore()
     }
   }
+
+  private touches(area: Rect): boolean { return !this.dirty || overlaps(area, this.dirty) }
 
   /** MainScene.taskRow; a linha fantasma (não interativa) não tem hover, foco nem letreiro. */
   private async taskRow(ctx: CanvasRenderingContext2D, s: Surface, r: Rect, task: TaskRowModel, checkPop: number, interactive: boolean): Promise<void> {

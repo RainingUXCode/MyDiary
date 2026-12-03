@@ -121,6 +121,22 @@ export class CelebrationScene {
   private dirty = false
   constructor(sprites: SpriteCache) { this.sprites = sprites }
 
+  /**
+   * Escala de antemão os bitmaps de tamanho fixo da primeira comemoração (e com isso decodifica os PNG),
+   * para o primeiro quadro dela não pagar essa conta. Não desenha nada.
+   */
+  async warm(canvas: HTMLCanvasElement, dpr = window.devicePixelRatio || 1): Promise<void> {
+    const scale = Math.min(canvas.clientWidth / LOGICAL_WIDTH, canvas.clientHeight / LOGICAL_HEIGHT)
+    const device = (logical: number) => Math.max(1, Math.round(Math.round(logical * scale) * dpr))
+    const fixed: readonly (readonly [AssetId, number])[] = [
+      ...CONFETTI.map(id => [id, 22] as const), ['achGlintLeft', 28], ['achGlintRight', 28], ['achSparkles', 250],
+    ]
+    for (const [id, width] of fixed) {
+      const image = await this.sprites.image(id)
+      await this.sprites.fit(id, device(width), device(id === 'achSparkles' ? width * image.naturalHeight / image.naturalWidth : width))
+    }
+  }
+
   /** Limpa e redesenha só o canvas de cima; sem efeito (e já limpo) não faz nada. */
   async paint(canvas: HTMLCanvasElement, model: ScreenModel, effects: EffectFrame | undefined, dpr = window.devicePixelRatio || 1): Promise<void> {
     const cssW = canvas.clientWidth, cssH = canvas.clientHeight

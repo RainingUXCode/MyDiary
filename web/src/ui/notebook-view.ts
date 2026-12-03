@@ -323,6 +323,8 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     density.addEventListener('change', () => { watchDensity(); resized() }, { signal, once: true })
   }
   watchDensity()
+  // Depois da abertura, sem pressa: prepara a primeira comemoração.
+  const warming = setTimeout(() => { void celebrations.warm(overlay).catch(() => { /* só adiantamento: o desenho carrega o que precisar */ }) }, 1500)
   effects.setOnActivate(() => { if (!disposed) paint() })
   changed()
 
@@ -339,6 +341,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     cancelAnimationFrame(footerFrame)
     clearTimeout(footerTimer)
     cancelAnimationFrame(effectFrame)
+    clearTimeout(warming)
     effects.clear()
   }
 }

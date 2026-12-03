@@ -98,3 +98,31 @@ Causa provável das linhas: cada quadro refaz o painel principal inteiro. Caminh
 
 Instalação e offline só no Chromium; Firefox, WebKit e celular sem teste. Projeto na Vercel, licenças e conflito de abas
 em `notes` continuam abertos. `heart-stars.png` tem um pequeno risco claro à direita, visível no ícone com fundo escuro.
+
+## Otimização das linhas de tarefa (uma rodada)
+
+Cada efeito de linha passou a redesenhar só a sua área (`rowEffectArea` em `src/ui/main-scene.ts`), em pixels inteiros e
+com margem; áreas que se cruzam são unidas. A primeira comemoração ganhou um pré-aquecimento barato dos bitmaps de tamanho
+fixo (`CelebrationScene.warm`, 1,5 s depois de abrir). Isso substitui os números e a causa provável da seção acima.
+
+Medição: [antes](../tests/visual/reports/etapa7/performance-antes.md), [depois](../tests/visual/reports/etapa7/performance.md)
+(15 execuções por caso; `node tests/visual/measure-effects.mjs`). Compostos das Etapas 4 a 7:
+[0 pixels diferentes](../tests/visual/reports/etapa7/diff-otimizacao.md).
+
+- Fora do orçamento: 14 casos antes, 11 depois.
+- Dispersão: antes, só o anel do player (DPR 1, CPU 4×, ±50%) passava de ±30%; depois, também linha criada e estrela em
+  4× e o anel em DPR 1 (valores abaixo de 1 ms). Causa provável: a medição (a desaceleração por CDP pesa de forma irregular
+  em quadros curtos e o p95 de 20 a 40 quadros é quase o pior quadro). O coalescer não entra na medição; GC não foi
+  verificado por trace.
+- Medalha em DPR 2, 4×: passou de 49 para 56,6 ms entre as duas sessões, sem mudança no desenho dela. Repetida alternando
+  as duas versões (15 execuções cada): 62,3 antes e 51,8 depois. É variação entre sessões, na borda do limite.
+
+### Refinamentos que ficam (CPU 4×, p95 em ms)
+
+- Linhas (limite 33): concluída 33,6 e excluída 47,4 em DPR 1; criada 35,1, concluída 62,4 e excluída 59,1 em DPR 2.
+  A exclusão ainda coincide com a mudança da lista, que refaz o painel principal.
+- Rodapé (limite 33): troca 46 e 74; letreiro 53 e 79.
+- Medalha 57 e conquista máxima 67 em DPR 2 (limite 50).
+- Primeira comemoração: o aquecimento reduziu o pior quadro frio da medalha e da máxima, mas a estrela continua em cerca de
+  160 a 180 ms (4×), com casos isolados acima de 400. Os tamanhos dela mudam a cada quadro; aquecê-los exige mais do que
+  esta rodada.
