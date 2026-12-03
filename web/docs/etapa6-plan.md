@@ -60,10 +60,10 @@ Entrou tudo o que o plano lista, com as três decisões recomendadas.
   estáticos da web mudaram nessa faixa; os compostos da Etapa 5 foram regerados. Nenhuma referência Java aprovada mudou.
 - O `PlayerUiTest` do Java em 64b34c1 espera rolagem máxima 3 com oito faixas; o modelo tem quatro linhas, e a web usa 4.
 - No teste de letreiro da Etapa 5, a comparação passou a ignorar o rodapé, que agora também corre com o título longo.
+- Divergência do Java, aprovada: com a playlist aberta, o CLEAR e as setas de página escondidos não respondem
+  (no Java um clique na borda de “+ Música” apagava o histórico).
 
 ## Pendências
 
 - Ouvir o áudio de verdade; testar Firefox, WebKit e celular.
-- Como no Java, com a playlist aberta no Histórico a borda ao redor de “+ Música” ainda aciona o CLEAR escondido
-  (e, nas Tarefas, as setas de página escondidas). Mudar é decisão de regra.
 - Licenças (Suno, Pixabay, fonte), Vercel, e EffectLayer, celebrações e PWA na Etapa 7.

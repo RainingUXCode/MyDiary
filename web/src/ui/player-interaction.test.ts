@@ -43,6 +43,14 @@ describe('cliques no player', () => {
     expect(at(Layout.row(0), empty)).toBeUndefined()
     expect(taskIdAt(center(Layout.row(0)), empty)).toBeUndefined()
   })
+  it('CLEAR e as setas de página, escondidos pela playlist, não respondem (diverge do Java de propósito)', () => {
+    const history = sample({}, { mode: 'HISTORY' }), pages = sample({}, { taskPages: { current: 1, count: 3, totalTasks: 18 } })
+    const edge = { x: Layout.addMusic.x - 3, y: Layout.addMusic.y + Layout.addMusic.height / 2 } // dentro do CLEAR, fora do "+ Música"
+    expect([hitTest(edge, history), actionAt(edge, history), hitTest(center(Layout.clear), history)]).toEqual([undefined, undefined, 'PLAYER_ADD'])
+    for (const r of [Layout.taskPagePrevious, Layout.taskPageNext]) expect([hitTest(center(r), pages), at(r, pages)]).toEqual([undefined, undefined])
+    expect(hitTest(edge, sample({ panelOpen: false }, { mode: 'HISTORY' }))).toBe('CLEAR')
+    expect(hitTest(center(Layout.taskPageNext), sample({ panelOpen: false }, { taskPages: { current: 1, count: 3, totalTasks: 18 } }))).toBe('TASK_PAGE_NEXT')
+  })
   it('volumes: passos, barra em saltos de 5% e efeitos desligados sem controles', () => {
     expect([at(audioToggleRect(CONTROL_ROW)), at(audioToggleRect(SFX_ROW)), at(audioMinusRect(CONTROL_ROW))])
       .toEqual([action('PLAYER_REPEAT'), action('SFX_TOGGLE'), action('PLAYER_VOLUME', '-')])

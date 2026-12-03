@@ -108,6 +108,8 @@ export function hitTest(p: Point, m: ScreenModel): ButtonId | undefined {
   if (contains(Layout.navAlerts, p)) return 'NAV_ALERTS'
   if (contains(Layout.navRecord, p)) return 'NAV_RECORD'
   if (contains(Layout.add, p)) return 'ADD'
+  // Diferente do Java: CLEAR e as setas de página, escondidos pela playlist, não respondem.
+  if (playlistOpen(m)) return undefined
   if (m.mode === 'HISTORY' && contains(Layout.clear, p)) return 'CLEAR'
   if (m.mode === 'TASKS') {
     if (m.taskPages.current > 0 && contains(Layout.taskPagePrevious, p)) return 'TASK_PAGE_PREVIOUS'
