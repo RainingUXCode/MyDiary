@@ -127,6 +127,19 @@ e `node tests/visual/report-visual.mjs`.
 - Proposta, não implementada: contornos vetoriais da Cloud Soft com `Path2D` (amostra em `experiment-path2d.json` e `path2d/`): muito mais rápido e leve, com texto um pouco menos fiel. Decisão do usuário.
 - Achados não corrigidos: botão “+” dos bilhetes ausente; cantos dos painéis com raio 30 (Java: 15).
 
+## Estado (rodada 5: pronta para a avaliação visual)
+
+- Texto desenhado com `Path2D`: contornos lidos do OTF em tempo de build (`scripts/glyph-outlines.ts` e plugin em `vite.config.ts`),
+  sem dependência nova, nada gravado e fonte intocada; conferidos com o Java nos 502 caracteres (`GlyphOutlineProbe.java`).
+  A camada 16× saiu.
+- Fidelidade do texto: média 1,32 (16×) → 1,80. Ordem, espessura, preenchimento e contorno já são os do Java; a diferença é o
+  antialiasing de caminhos do Chromium a 1×. Fica como refinamento futuro (camada 2× só do texto recupera o nível do 16×; custo não medido).
+- Botão “+” dos bilhetes e cantos dos painéis (arco 30, raio 15) portados.
+- Desempenho antes/depois no [relatório](../tests/visual/reports/etapa4/measurement-report.md).
+- Divergências conhecidas, não corrigidas: 1 px em “espaço livre”; arco dos cartões e do bilhete vazio (posição e tracejado).
+- Antes de publicar: a licença incluída (`docs/fonts-licencas/CloudSoft-README.txt`) diz “Free for personal use”, versão de
+  prévia; vale para o OTF já servido e para os contornos derivados dele.
+
 ## Pendências
 
 ### Obrigatório
@@ -143,6 +156,7 @@ e `node tests/visual/report-visual.mjs`.
 
 ### Refinamento futuro
 
+- Fidelidade do texto com `Path2D` (antialiasing do Chromium).
 - Experimento da baseline fracionária (registrado em `experiment-fractional-baseline.json`, não adotado); reavaliar sobre a cobertura geométrica.
 - Guarda de regressão por região.
 - Medição adicional.

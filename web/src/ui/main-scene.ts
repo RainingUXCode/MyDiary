@@ -94,6 +94,17 @@ const dashedRoundRect = (ctx: CanvasRenderingContext2D, r: Rect, arc: number, da
   ctx.beginPath(); javaRoundRectPath(ctx, r, arc); ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.stroke()
   ctx.restore()
 }
+/** MainScene.littleNotes: botão “+” (elipse, borda e cruz de pontas redondas). */
+const noteAddButton = (ctx: CanvasRenderingContext2D, r: Rect): void => {
+  const cx = r.x + r.width / 2, cy = r.y + r.height / 2
+  ctx.save()
+  ctx.beginPath(); ctx.ellipse(cx, cy, r.width / 2, r.height / 2, 0, 0, Math.PI * 2); ctx.fillStyle = '#f16a9d'; ctx.fill()
+  ctx.strokeStyle = '#a92462'; ctx.lineWidth = 1.6; ctx.stroke()
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3
+  ctx.beginPath(); ctx.moveTo(cx - 6, cy); ctx.lineTo(cx + 6, cy); ctx.stroke()
+  ctx.beginPath(); ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6); ctx.stroke()
+  ctx.restore()
+}
 /** Contorno do título das faixas em MainScene.ribbon: branco com alfa 200. */
 const RIBBON_OUTLINE = `rgba(255,255,255,${200 / 255})`
 const noteShadowCache = new Map<string, HTMLCanvasElement | OffscreenCanvas>()
@@ -282,7 +293,9 @@ export class MainScene {
   private panel(ctx: CanvasRenderingContext2D, r: Rect, summary: boolean): void {
     const gradient = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.height)
     gradient.addColorStop(0, '#fffdfb'); gradient.addColorStop(1, '#fff1ee')
-    rounded(ctx, r, 30, gradient, '#8e2a5c', 2.6)
+    // ProceduralArt.panel: RoundRectangle2D de arco 30 (diâmetro; o canto tem raio 15).
+    ctx.beginPath(); javaRoundRectPath(ctx, r, 30); ctx.fillStyle = gradient; ctx.fill()
+    ctx.strokeStyle = '#8e2a5c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke()
     if (summary) {
       // ProceduralArt.panel: borda interna a 13 px, arco 30 − 8, traço 1,8, padrão 7/6, BORDER_SOFT.
       dashedRoundRect(ctx, { x: r.x + 13, y: r.y + 13, width: r.width - 26, height: r.height - 26 }, 30 - 8, [7, 6], '#e7a3bd', 1.8)
@@ -343,6 +356,8 @@ export class MainScene {
       ctx.save(); ctx.beginPath(); ctx.rect(textX, card.y + 3, max, card.height - 6); ctx.clip()
       draw(ctx, shown, noteFont, drawX, visualCenterBaseline(ctx, shown, noteFont, card.y + card.height / 2 + 1), INK); ctx.restore(); ctx.restore()
     })
+    // LittleNotesModel.canAdd(): menos de três bilhetes e nenhum sendo criado.
+    if (items.length < 3 && m.littleNotes.editingId !== '__new_note__') noteAddButton(ctx, Layout.noteAddRect(items.length))
     const label = Layout.notesLabel, achievement = Layout.achievementLabel
     const centerTitle = achievement.y + achievement.height * .25, centerSubtitle = achievement.y + achievement.height * .75
     // littleNotes(): palavra + coração procedural formam um grupo centralizado em NOTES_LABEL.

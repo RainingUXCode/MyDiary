@@ -1,0 +1,76 @@
+{
+  "method": "Variantes injetadas de fora da página (só no experimento, nada no código): erro médio/canal das regiões com texto de tasks-notes-max contra o Java.",
+  "textRegions": 28,
+  "supersampled16x": {
+    "1397x742": 1.7527583998632754,
+    "1920x1080": 1.1517106403212165
+  },
+  "variants": [
+    {
+      "id": "base",
+      "label": "Path2D direto (adotado)",
+      "1397x742": 2.2061506139015843,
+      "1920x1080": 1.5531765870649665
+    },
+    {
+      "id": "software",
+      "label": "canvas em software (willReadFrequently)",
+      "1397x742": 2.2061506139015843,
+      "1920x1080": 1.5531765870649665
+    },
+    {
+      "id": "thin",
+      "label": "contorno 3% mais fino",
+      "1397x742": 2.2686806833306763,
+      "1920x1080": 1.6850016756132542
+    },
+    {
+      "id": "wide",
+      "label": "contorno 3% mais grosso",
+      "1397x742": 2.2983330017526655,
+      "1920x1080": 1.6073057585509019
+    },
+    {
+      "id": "dym",
+      "label": "deslocado −1/16 px em y",
+      "1397x742": 2.377323057862898,
+      "1920x1080": 1.645591430003462
+    },
+    {
+      "id": "dyp",
+      "label": "deslocado +1/16 px em y",
+      "1397x742": 2.3524508172326897,
+      "1920x1080": 1.6881366597511256
+    },
+    {
+      "id": "dxm",
+      "label": "deslocado −1/16 px em x",
+      "1397x742": 2.752078635740972,
+      "1920x1080": 1.9511351902080576
+    },
+    {
+      "id": "dxp",
+      "label": "deslocado +1/16 px em x",
+      "1397x742": 2.5422794699680864,
+      "1920x1080": 1.7988544258438064
+    },
+    {
+      "id": "ss2",
+      "label": "Path2D numa camada 2×, reduzida",
+      "1397x742": 1.7303924105295696,
+      "1920x1080": 1.1782792736903895
+    },
+    {
+      "id": "ss4",
+      "label": "camada 4×",
+      "1397x742": 1.683992675379582,
+      "1920x1080": 1.114208983230049
+    },
+    {
+      "id": "ss8",
+      "label": "camada 8×",
+      "1397x742": 1.6769729448028563,
+      "1920x1080": 1.1123376965246603
+    }
+  ]
+}

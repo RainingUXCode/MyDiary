@@ -18,6 +18,14 @@ describe('layout da cena Java', () => {
     expect([wide.backingWidth, wide.backingHeight]).toEqual([1920, 1080])
   })
 
+  it('botão “+” dos bilhetes como MainScene.noteAddRect', () => {
+    const a = Layout.notesArea, cx = a.x + a.width / 2
+    expect(Layout.noteAddRect(0)).toEqual({ x: cx - 14, y: a.y + 88 - 14, width: 28, height: 28 })
+    // Um bilhete: 24 px abaixo dele (y + 6 + 34 + 24); com dois ou mais, o limite inferior da área.
+    expect(Layout.noteAddRect(1).y).toBeCloseTo(a.y + 64 - 14, 9)
+    expect(Layout.noteAddRect(2).y).toBeCloseTo(Math.min(a.y + a.height - 16, a.y + 102) - 14, 9)
+  })
+
   it('usa DPR apenas no bitmap e conserva a geometria CSS', () => {
     const one = fitViewport(1920, 1080, 1), two = fitViewport(1920, 1080, 2)
     expect([two.offsetX, two.offsetY, two.scale]).toEqual([one.offsetX, one.offsetY, one.scale])

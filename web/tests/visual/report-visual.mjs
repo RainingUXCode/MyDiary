@@ -3,8 +3,8 @@ import path from 'node:path'
 
 /*
  * Gera measurement-report.md a partir de measurements.json e dos registros de experimento.
- * Rodada 3 da Etapa 4: lápis do campo, retângulo dos ícones de navegação, contorno/preenchimento dos
- * rótulos (cobertura geométrica do texto) e compostos Java | Web | diff. “Antes” = commit c5a6adb (pre-pencil-nav/).
+ * Rodada 5 da Etapa 4: texto com Path2D (contornos gerados em build), botão “+” dos bilhetes e cantos dos
+ * painéis. “Antes” = commit df78f5e (pre-path2d/).
  */
 const dir = path.join(process.cwd(), 'tests/visual/reports/etapa4')
 const m = JSON.parse(await readFile(path.join(dir, 'measurements.json'), 'utf8'))
@@ -19,19 +19,17 @@ const inkRows = m.inkBoxes.filter(r => !r.missing)
 const within = (rows, which, fields) => rows.filter(r => fields.every(f => r[which][f] !== null && r[which][f] <= 1)).length
 const meanOf = (rows, k) => rows.reduce((s, x) => s + x[k], 0) / (rows.length || 1)
 
-// Elementos tratados na rodada 4: erro médio/canal da região (média entre os estados em que aparece).
+// Elementos tratados nesta rodada: erro médio/canal da região (média entre os estados em que aparece).
 const ported = [
-  ['1', 'Seta ‹ da página', 'task-page-previous', 'MainScene.taskPageButton: círculo 23, degradê, borda 1,7, arco branco 42°+101°, divisa 2,7'],
-  ['1', 'Seta › da página', 'task-page-next', 'idem'],
-  ['1', 'Linha “espaço livre” 5', 'row-5', 'MainScene.emptySlot: traço 1,5, padrão 6/5, fase 0, #EA5F93 α=179, caminho do RoundRectangle2D'],
-  ['1', 'Painel Resumo', 'summary-panel', 'ProceduralArt.panel: traço 1,8, padrão 7/6, fase 0, #E7A3BD, arco 22'],
+  ['2', 'Botão “+” dos bilhetes', 'note-add', 'MainScene.littleNotes/noteAddRect: elipse 28, #F16A9D, borda #A92462 1,6, cruz branca ±6, traço 3'],
+  ['2', 'Painel central (cantos)', 'main-panel', 'ProceduralArt.panel: RoundRectangle2D de arco 30 (raio 15), traço 2,6'],
+  ['2', 'Painel Resumo (cantos)', 'summary-panel', 'idem'],
 ]
-const portedRows = ported.flatMap(([item, label, name, source, state]) => sizes.map(v => {
-  const rows = m.regions.filter(r => r.name === name && r.viewport === v && (!state || r.state === state) && r.pixels > 0)
+const portedRows = ported.flatMap(([item, label, name, source]) => sizes.map(v => {
+  const rows = m.regions.filter(r => r.name === name && r.viewport === v && r.pixels > 0)
   return [item, label, v, rows.length, n(meanOf(rows, 'beforeMeanChannelError')), n(meanOf(rows, 'meanChannelError')), source]
 }))
-const crops = m.crops.filter(c => c.startsWith('diag-')), worst = m.crops.filter(c => c.startsWith('worst-'))
-const cropGroup = (prefixes) => crops.filter(c => prefixes.some(p => c.startsWith(`diag-${p}-`))).map(c => `- [${c}](${c})`).join('\n')
+const worst = m.crops.filter(c => c.startsWith('worst-')), diags = m.crops.filter(c => c.startsWith('diag-'))
 
 // Item 5: bordas, piso, ranking, distribuições, totais
 const inkSummaryTable = (key) => table(['Limite', 'Antes média', 'Antes p95', 'Antes máx.', 'Depois média', 'Depois p95', 'Depois máx.'],
@@ -67,28 +65,56 @@ const distTable = table(['Tamanho', 'Tipo', 'Regiões', 'Mín. antes → depois'
   Object.entries(m.distributions).map(([k, d]) => { const [v, c] = k.split(':'); return [v, c, d.after.count, `${n(d.before.min, 3)} → ${n(d.after.min, 3)}`, `${n(d.before.median, 3)} → ${n(d.after.median, 3)}`, `${n(d.before.p95, 3)} → ${n(d.after.p95, 3)}`, `${n(d.before.max, 3)} → ${n(d.after.max, 3)}`] }))
 const inkFullTable = table(['Estado/tamanho', 'Texto', 'Java L/R/T/B', 'Web antes L/R/T/B', 'Web depois L/R/T/B', 'Erro antes L/R/T/B', 'Erro depois L/R/T/B', 'Altura Java/antes/depois'],
   inkRows.map(r => [`${r.state} ${r.viewport}`, r.region, box(r.java), box(r.before), box(r.web), err(r.errorBefore), err(r.errorAfter), `${r.java.height ?? '—'}/${r.before.height ?? '—'}/${r.web.height ?? '—'}`]))
-// Desempenho do texto 16× (measure-performance.mjs) e amostra Path2D (experimento registrado).
-const perf = JSON.parse(await readFile(path.join(dir, 'performance.json'), 'utf8'))
-const p2d = JSON.parse(await readFile(path.join(dir, 'experiment-path2d.json'), 'utf8'))
-const mb = (v) => v === null || v === undefined ? '—' : n(v / 1048576, 1)
+// Texto com Path2D: fidelidade (variantes registradas) e desempenho antes (16×) e depois, na mesma sessão.
+const json = async (f) => JSON.parse(await readFile(path.join(dir, f), 'utf8'))
+const before = await json('performance-16x-same-session.json'), after = await json('performance-path2d.json')
+const earlier = await json('performance.json'), fidelity = await json('experiment-path2d-fidelity.json')
+const mb = (v) => v === null || v === undefined ? '—' : n(v / 1048576, 0)
 const scen = (s) => `DPR ${s.dpr}, CPU ${s.cpu}×`
-const perfTable = table(['Cenário', 'Primeira pintura (ms)', 'Desde a navegação (ms)', 'Fria, tamanho novo: mediana (ms)', 'máx.', 'Repintura com cache (ms)'],
-  perf.scenarios.map(s => [scen(s), n(s.first.paintMs, 0), n(s.first.sinceNavigationMs, 0), n(s.cold.medianMs, 0), n(s.cold.maxMs, 0), n(s.repaint.medianMs, 0)]))
-const memoryTable = table(['Cenário', 'Camadas em cache: 1 tamanho (MB)', 'após 6 tamanhos', 'cache cheio (512)', 'Canvas temporários por pintura fria (máx., MB)', 'Maior canvas (px)', 'Processo renderer: início (MB)', 'após 20 tamanhos a mais'],
-  perf.scenarios.map(s => { const big = s.cold.paints.reduce((a, b) => b.largest > a.largest ? b : a)
-    return [scen(s), mb(s.memory.cacheFirst.bytes), mb(s.memory.cacheAfterCold.bytes), mb(s.memory.filled?.cache.bytes), mb(Math.max(...s.cold.paints.map(c => c.allocated))), `${big.maxWidth}×${big.maxHeight}`, mb(s.memory.processesFirst?.renderer), mb(s.memory.filled?.processes?.renderer)] }))
-const dragTable = table(['Cenário', 'Pedidos (a cada 50 ms)', 'Pinturas', 'Quadros compostos na tela', 'Intervalo entre quadros: mediana (ms)', 'máx.', 'Tarefa longa máx. (ms)', 'Pinturas com quadro intermediário'],
-  perf.scenarios.map(s => { const c = s.continuous; return [scen(s), c.requests, c.paints, c.screencastFrames, n(c.frameGapMsMedian, 0), n(c.frameGapMsMax, 0), n(c.longTaskMaxMs, 0), c.paintsWithFrameDuring] }))
-const variantTable = table(['Cenário', 'Fria mediana/máx. (ms): 16×', 'sem 16× (fillText)', 'Path2D', 'Repintura (ms): 16× / fillText / Path2D', 'Temporários máx. (MB): 16× / fillText / Path2D'],
-  perf.scenarios.map((s, i) => { const d = p2d.performance.direto[i], q = p2d.performance.path2d[i]
-    return [scen(s), `${n(s.cold.medianMs, 0)}/${n(s.cold.maxMs, 0)}`, `${n(d.coldMedianMs, 0)}/${n(d.coldMaxMs, 0)}`, `${n(q.coldMedianMs, 0)}/${n(q.coldMaxMs, 0)}`, `${n(s.repaint.medianMs, 0)} / ${n(d.repaintMs, 0)} / ${n(q.repaintMs, 0)}`, `${mb(Math.max(...s.cold.paints.map(c => c.allocated)))} / ${mb(d.transientMaxBytes)} / ${mb(q.transientMaxBytes)}`] }))
-const fid = p2d.fidelity
-const performanceSection = `## Desempenho do texto com supersampling 16×
+const pairs = (row) => before.scenarios.map((b, i) => [scen(b), ...row(b, after.scenarios[i], earlier.scenarios[i])])
+const timeTable = table(['Cenário', 'Fria, tamanho novo, mediana/máx. (ms): antes', 'depois', 'Primeira pintura (ms): antes', 'depois', 'Repintura (ms): antes', 'depois', 'Fria antes, medição anterior (mediana/máx.)'],
+  pairs((b, a, e) => [`${n(b.cold.medianMs, 0)}/${n(b.cold.maxMs, 0)}`, `${n(a.cold.medianMs, 0)}/${n(a.cold.maxMs, 0)}`, n(b.first.paintMs, 0), n(a.first.paintMs, 0), n(b.repaint.medianMs, 0), n(a.repaint.medianMs, 0), `${n(e.cold.medianMs, 0)}/${n(e.cold.maxMs, 0)}`]))
+const transient = (s) => Math.max(...s.cold.paints.map(c => c.allocated))
+const memoryTable = table(['Cenário', 'Canvas temporários por pintura fria, máx. (MB): antes', 'depois', 'Camadas de texto em cache após 6 tamanhos (MB): antes', 'depois', 'Renderer no início (MB): antes', 'depois', 'Renderer após 20 tamanhos a mais (MB): antes', 'depois'],
+  pairs((b, a) => [mb(transient(b)), mb(transient(a)), n(b.memory.cacheAfterCold.bytes / 1048576, 1), n(a.memory.cacheAfterCold.bytes / 1048576, 1), mb(b.memory.processesFirst?.renderer), mb(a.memory.processesFirst?.renderer), mb(b.memory.filled?.processes?.renderer), mb(a.memory.filled?.processes?.renderer)]))
+const dragTable = table(['Cenário', 'Pinturas em 60 pedidos: antes', 'depois', 'Intervalo entre quadros, mediana/máx. (ms): antes', 'depois', 'Tarefa longa máx. (ms): antes', 'depois', 'Quadros no meio de uma pintura: antes', 'depois'],
+  pairs((b, a) => { const x = b.continuous, y = a.continuous; return [x.paints, y.paints, `${n(x.frameGapMsMedian, 0)}/${n(x.frameGapMsMax, 0)}`, `${n(y.frameGapMsMedian, 0)}/${n(y.frameGapMsMax, 0)}`, n(x.longTaskMaxMs, 0), n(y.longTaskMaxMs, 0), x.paintsWithFrameDuring, y.paintsWithFrameDuring] }))
+const variantTable = table(['Variante', '1397×742', '1920×1080'], [['16× (antes)', n(fidelity.supersampled16x['1397x742'], 3), n(fidelity.supersampled16x['1920x1080'], 3)], ...fidelity.variants.map(v => [v.label, n(v['1397x742'], 3), n(v['1920x1080'], 3)])])
+const navTable = table(['Tamanho', 'Rótulo (tasks-notes-max)', 'Erro 16×', 'Erro Path2D'],
+  m.regions.filter(r => r.state === 'tasks-notes-max' && /^nav-.*label/.test(r.name)).map(r => [r.viewport, r.name, n(r.beforeMeanChannelError), n(r.meanChannelError)]))
+const textRows = m.regions.filter(r => r.category === 'com texto')
+const textSection = `## Item 1 — texto com Path2D
 
-Chromium ${perf.environment.chromium} headless, ${perf.environment.cpu} (${perf.environment.threads} threads), servidor Vite de desenvolvimento, estado ${perf.environment.state}.
-CPU 4× via CDP. Pintura = da redimensão do canvas até o fim do desenho (com leitura de 1 px). Dados: [performance.json](performance.json).
+Contornos lidos do OTF em tempo de build (\`scripts/glyph-outlines.ts\`, plugin do Vite; nada gravado, nenhuma dependência nova).
+Os 502 caracteres do cmap coincidem comando a comando com \`GlyphVector.getOutline\` do Java (hashes em
+\`tests/fixtures/java/glyph-outlines.json\`); os outros 17 que o Java diz exibir são caracteres de controle sem tinta.
 
-${perfTable}
+### Fidelidade
+
+Média das ${textRows.length} regiões com texto (doze quadros): 16× **${n(meanOf(textRows, 'beforeMeanChannelError'), 3)}**, Path2D **${n(meanOf(textRows, 'meanChannelError'), 3)}**;
+${textRows.filter(r => r.meanChannelError > r.beforeMeanChannelError + .5).length} regiões pioram mais de 0,5 nível e ${textRows.filter(r => r.meanChannelError < r.beforeMeanChannelError - .5).length} melhoram.
+
+${navTable}
+
+Causa procurada (variantes em tasks-notes-max, [registro](experiment-path2d-fidelity.json)):
+
+${variantTable}
+
+- **Ordem** (um traço, depois um preenchimento da forma única), **regra de preenchimento** (não zero), **contornos** (idênticos ao
+  Java, inclusive o fechamento) já são os do Java; **espessura** ±3% e **posição** ±1/16 px só pioram.
+- Rasterizar o mesmo Path2D numa camada 2× ou mais, reduzida, devolve o erro ao nível do 16×. A diferença está, portanto, no
+  antialiasing de caminhos do Chromium a 1× (o mesmo com o canvas em software), não numa das causas simples. **Não corrigido:
+  refinamento futuro** (candidato: camada 2× só do texto; custo não medido).
+
+## Desempenho: antes (16×) e depois (Path2D)
+
+Chromium ${after.environment.chromium} headless, ${after.environment.cpu} (${after.environment.threads} threads), servidor Vite de desenvolvimento, estado ${after.environment.state}.
+CPU 4× via CDP. “Antes” é o df78f5e medido de novo na mesma sessão ([antes](performance-16x-same-session.json), [depois](performance-path2d.json));
+os tempos variam bastante entre execuções (a última coluna mostra a medição anterior do mesmo código antigo).
+
+${timeTable}
+
+A repintura no mesmo tamanho não tem mais camadas prontas: o texto é traçado de novo a cada pintura.
 
 ${memoryTable}
 
@@ -96,75 +122,37 @@ ${memoryTable}
 
 ${dragTable}
 
-O que se vê: a tela **não pisca nem aparece pela metade** (nenhum quadro do navegador entrou no meio de uma pintura), mas fica
-**parada** enquanto cada pintura bloqueia a thread principal e salta para o tamanho novo quando ela termina: cerca de 3 saltos
-por segundo em DPR 1, 1 em DPR 2, um a cada ~2,4 s com CPU 4×, e um a cada 6–9 s em DPR 2 com CPU 4×. Nesse intervalo a
-página não responderia a toque ou clique. Medido em headless; como o compositor de uma janela real mostra o quadro antigo
-durante o arrasto não foi verificado.
-
-## Proposta (não implementada): contornos vetoriais da Cloud Soft com Path2D
-
-A pintura fria passa de 500 ms em DPR 2 e com CPU 4×, e cada uma aloca centenas de MB em canvas temporários.
-
-${variantTable}
-
-Fidelidade da amostra (média das ${fid.textRegions} regiões com texto): 16× **${n(fid.textMean16x, 3)}**, Path2D **${n(fid.textMeanPath2d, 3)}**;
-${fid.worse} regiões pioram mais de 0,5 nível e ${fid.better} melhoram. Para referência, antes da cobertura 16× (commit c5a6adb) a média era 6,2.
-
-${table(['Tamanho', 'Rótulo', 'Erro 16×', 'Erro Path2D'], fid.navLabels.map(r => [r.viewport, r.name, n(r.x16), n(r.path2d)]))}
-
-Recortes 3× para avaliação visual (**Java | 16× | Path2D**):
-
-${p2d.crops.map(c => `- [${c}](${c})`).join('\n')}
-
-Como seria:
-
-1. Gerador em tempo de build em \`web/scripts/\`: lê o OTF sem alterá-lo (SHA-256 ${p2d.font.sha256.slice(0, 16)}…, conferido por \`checksum:assets\`)
-   e grava contornos e limites por glifo num arquivo versionado. A amostra usou a sonda Java (\`GlyphVector.getOutline\`, JDK só
-   na geração, sem dependência nova). Alternativa sem JDK: leitor CFF próprio ou uma dependência de desenvolvimento.
-2. \`draw\`: um Path2D por glifo em cache; um traço e um preenchimento da forma combinada, como o Java. Caractere fora da fonte
-   continua no \`fillText\`.
-3. Tamanho: ${p2d.outlines.glyphs} caracteres = ${n(p2d.outlines.bytes / 1024, 0)} KB (${n(p2d.outlines.gzipBytes / 1024, 0)} KB gzip); só Latin-1 = ${n(p2d.outlines.latin1GzipBytes / 1024, 0)} KB gzip.
-4. Antes de adotar: conferir se a licença da Cloud Soft permite distribuir os contornos extraídos (não verifiquei).
-
-Limites: o Path2D ainda passa de 500 ms em DPR 2 com CPU 4× (e fica na faixa de 540–580 ms em DPR 1 com CPU 4×); esse tempo inclui
-desenhar os sprites, que não foi medido em separado. A memória do processo após muitos tamanhos é parecida nas três variantes, portanto vem principalmente fora do
-texto (as camadas de texto em cache são a parcela da tabela acima). ${''}Método: ${p2d.method}`
+O que se vê, antes e depois: nenhum quadro em branco ou pela metade; a tela fica parada durante cada pintura e salta para o
+tamanho novo. Depois da troca os saltos são mais frequentes, mas com CPU 4× continuam perceptíveis (cerca de um por segundo).
+Medido em headless; o comportamento do compositor numa janela real não foi verificado.
+`
 
 const env = m.environment, burst = m.burstCheck
 
-const dashTable = table(['Tracejado', 'Estado/tamanho', 'Linha', 'Pixels da faixa (±2 px)', 'Erro antes', 'depois'],
-  m.dashBands.filter(d => d.state === 'tasks-notes-max').map(d => [d.element, d.viewport, d.slot || '—', d.pixels, n(d.before), n(d.after)]))
 const res = m.residual
 const outsideTable = table(['Estado/tamanho', 'Área fora das regiões', 'Erro médio/canal antes → depois', 'Parcela do erro do quadro', 'Pixels >16', 'Pixels >48', 'Máx.', 'Agrupamentos'],
   res.frames.map(r => [`${r.state} ${r.viewport}`, pct(r.outside.framePercent), `${n(r.outsideBefore.meanChannelError, 3)} → ${n(r.outside.meanChannelError, 3)}`, pct(r.outside.shareOfFrameError), r.outside.pixelsOver16, r.outside.pixelsOver48, r.outside.maxChannelDelta, r.outsideClusters.length]))
 const clusterList = (field) => res.frames.map(r => `<details><summary>${r.state} ${r.viewport}: ${r[field].length} agrupamentos</summary>\n\n` + table(['x,y', 'w×h', 'Pixels >${res.high}', 'Δ médio', 'Δ máx.', 'Base'], r[field].map(c => [`${c.rect.x},${c.rect.y}`, `${c.rect.width}×${c.rect.height}`, c.pixels, n(c.meanDelta, 1), c.maxDelta, c.region ?? '—'])) + '\n\n</details>').join('\n')
 const residualCropList = res.crops.map(c => `- [${c.file}](${c.file}) — ${c.state} ${c.viewport}${c.region ? ' · ' + c.region : ''}, ${c.pixels} px`).join('\n')
 const textMean = (k) => meanOf(m.regions.filter(r => r.category === 'com texto'), k), plainMean = (k) => meanOf(m.regions.filter(r => r.category === 'sem texto'), k)
-const worse = m.regions.filter(r => r.meanChannelError > r.beforeMeanChannelError + 0.3)
+const worse = m.regions.filter(r => r.category !== 'com texto' && r.meanChannelError > r.beforeMeanChannelError + 0.3)
 const composites = m.totals.map(t => `${t.state}-${t.viewport}`).map(k => `- [${k}](composites/${k}-java-web-diff.png)`).join('\n')
 
-const md = `# Medição visual da Etapa 4 — rodada 4: setas, tracejados e resíduo
+const md = `# Medição visual da Etapa 4 — rodada 5: texto com Path2D, botão “+” e cantos dos painéis
 
-Medição somente informativa: nada reprova e nenhum limite visual foi definido. “Antes” é o commit ecbf8cb
-([pre-arrows-dash/](pre-arrows-dash/measurement-report-before.md)).
+Medição somente informativa: nada reprova e nenhum limite visual foi definido. “Antes” é o commit df78f5e
+([pre-path2d/](pre-path2d/measurements.json)).
 
 - SO: ${env.os}; Chromium ${env.chromium}; DPR 1; 1397×742 e 1920×1080.
 
-## Item 1 — setas ‹ › e tracejados
+${textSection}
+## Item 2 — botão “+” e cantos dos painéis
 
 ${table(['Item', 'Elemento', 'Tamanho', 'Estados', 'Antes', 'Depois', 'Origem no Java'], portedRows)}
 
-O tracejado segue o caminho de \`RoundRectangle2D\` (começa na borda esquerda e desce), para a fase 0 coincidir.
-
-${dashTable}
-
-Recortes: ${cropGroup(['setas-pagina', 'espaco-livre', 'tracejado-resumo']).replaceAll('\n', ' ')}
-
 Regiões com texto: média ${n(textMean('beforeMeanChannelError'), 3)} → ${n(textMean('meanChannelError'), 3)}; sem texto: ${n(plainMean('beforeMeanChannelError'), 3)} → ${n(plainMean('meanChannelError'), 3)}.
-Regiões que pioraram mais de 0,3 nível: ${worse.length ? worse.map(r => `${r.state} ${r.viewport} ${r.name}`).join(', ') : 'nenhuma'}.
 
-## Item 2 — resíduo fora das regiões catalogadas
+## Resíduo fora das regiões catalogadas
 
 ${outsideTable}
 
@@ -172,10 +160,11 @@ Agrupamentos: pixels com |Δ| > ${res.high} (a faixa “>48” já relatada), li
 
 ${residualCropList}
 
-### Elementos não catalogados ou divergentes encontrados (não corrigidos: fora do escopo)
+### Divergências vistas no código e nos compostos (não corrigidas: fora do pedido)
 
-- **Botão “+” dos bilhetes ausente na web** (\`MainScene.littleNotes\`, quando \`canAdd()\`: círculo 28, #F16A9D, borda #A92462 1,6, cruz branca 3); aparece em notes-partial.
-- **Cantos dos painéis central e Resumo**: o Java usa arco 30 (diâmetro, raio 15); a web passa 30 como raio. É a origem dos agrupamentos nos quatro cantos de cada painel, dentro e fora das regiões.
+- “espaço livre” (já existia antes desta rodada; erro ~4,4–4,7 na região, máx. 149): do “p” em diante o texto fica 1 px fora. O Java dá avanço 11 ao “s” em 21,6 pt (linear 10,4976); a web arredonda para 10. Causa provável, não verificada na sonda completa: o Java quantiza o avanço em 26.6 (10,5) antes de arredondar ao pixel.
+- Cartões dos bilhetes: o Java usa arco 7 (raio 3,5); a web passa 7 como raio.
+- Bilhete vazio “Deixe um bilhete”: no Java, centrado na área, arco 8 (raio 4) e borda tracejada 4/4; na web, x deslocado, raio 8 e borda contínua. Não aparece nos doze quadros.
 
 Fora das regiões:
 
@@ -185,7 +174,7 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 
 ${clusterList('baseClusters')}
 
-${performanceSection}
+Regiões sem texto que pioraram mais de 0,3 nível: ${worse.length ? worse.map(r => `${r.state} ${r.viewport} ${r.name}`).join(', ') : 'nenhuma'}.
 
 ## Compostos em tamanho real (Java | Web | diff)
 
@@ -229,6 +218,10 @@ ${totalsTable}
 
 ${burst.requests} eventos de resize em ${burst.frames} quadros → ${burst.paints} pinturas; quadro final ${burst.differentBytes === 0 ? 'idêntico byte a byte' : `diferente em ${burst.differentBytes} bytes`} à captura limpa.
 
+## Recortes por elemento (Java | Web | diff, 3×)
+
+${diags.map(c => `- [${c}](${c})`).join('\n')}
+
 ## Dez recortes piores (Java | Web | diff, 3×)
 
 ${worst.map(c => `- [${c}](${c})`).join('\n')}
@@ -241,8 +234,8 @@ ${inkFullTable}
 
 ## Refinamento futuro (não feito nesta rodada)
 
-- Experimento da baseline fracionária por inclinação ([registro](experiment-fractional-baseline.json)); a cobertura geométrica
-  desta rodada já põe a baseline em 1/16 px, o experimento pode ser reavaliado sobre ela.
+- Fidelidade do texto com Path2D: antialiasing de caminhos do Chromium (ver item 1).
+- Experimento da baseline fracionária por inclinação ([registro](experiment-fractional-baseline.json)).
 - Guarda de regressão por região.
 - Medição adicional.
 

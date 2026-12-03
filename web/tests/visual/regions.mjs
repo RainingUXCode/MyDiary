@@ -146,6 +146,11 @@ export function buildRegions(model, dims, javaText) {
     const tilt = Math.abs(Math.sin(angles[i % 3] * Math.PI / 180)) * width / 2
     P(`note-${i + 1}-card`, grow(card, 1, tilt + 5))
   })
+  const noteCount = model.littleNotes.items.length
+  if (noteCount < 3) {
+    const addY = noteCount ? Math.min(area.y + area.height - 16, area.y + 6 + (noteCount - 1) * 38 + 34 + 24) : area.y + 88
+    P('note-add', { x: cx(area) - 16, y: addY - 16, width: 32, height: 32 })
+  }
   if (!model.littleNotes.items.length) {
     const width = area.width - 23
     T('note-empty-label', { x: cx(area) - width / 2, y: area.y + 8, width, height: 48 })

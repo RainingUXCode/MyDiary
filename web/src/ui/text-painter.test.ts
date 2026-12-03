@@ -184,6 +184,43 @@ describe('contorno semitransparente (MainScene.ribbon: branco α=200)', () => {
   })
 })
 
+describe('texto com Path2D (contornos gerados em tempo de build)', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function withPaths(ctx: FakeContext) {
+    const added: number[][] = []
+    vi.stubGlobal('Path2D', class { addPath(_path: unknown, matrix: { values: number[] }) { added.push(matrix.values) } })
+    vi.stubGlobal('DOMMatrix', class { values: number[]; constructor(values: number[]) { this.values = values } })
+    Object.assign(ctx, { stroke() { ctx.calls.push(`stroke-path:${ctx.strokeStyle}:${ctx.lineWidth}`) }, fill() { ctx.calls.push('fill-path') } })
+    return added
+  }
+
+  it('um traço e um preenchimento da forma combinada, sem fillText, mesmo com contorno semitransparente', () => {
+    const ctx = fakeContext({ A: 4.4, ' ': 2, B: 3.6 }, S_1920)
+    const added = withPaths(ctx)
+    draw(ctx, 'A B', '700 10px "Cloud Soft Bold"', 20, 12, '#000', 'rgba(255,255,255,0.5)', 2)
+    expect(ctx.calls).toEqual(['stroke-path:rgba(255,255,255,0.5):2', 'fill-path'])
+    // O espaço não tem tinta; A e B entram no tamanho de dispositivo truncado em 26.6, nas posições de advances.
+    const unit = Math.floor(10 * S_1920 * 64) / (64 * S_1920) / 1000
+    const second = 20 + Math.round(4.4 * S_1920) / S_1920 + Math.round(2 * S_1920) / S_1920
+    expect(added).toEqual([[unit, 0, 0, unit, 20, 12], [unit, 0, 0, unit, second, 12]])
+  })
+
+  it('caractere fora da fonte continua no fillText, depois da forma', () => {
+    const ctx = fakeContext({ A: 4, '✓': 4 })
+    withPaths(ctx)
+    draw(ctx, 'A✓', '700 10px "Cloud Soft Bold"', 0, 10, '#000')
+    expect(ctx.calls).toEqual(['fill-path', 'fill:✓'])
+  })
+
+  it('outra família não usa os contornos da Cloud Soft', () => {
+    const ctx = fakeContext({ A: 4 })
+    withPaths(ctx)
+    draw(ctx, 'A', '10px test', 0, 10, '#000')
+    expect(ctx.calls).toEqual(['fill:A'])
+  })
+})
+
 describe('limites visuais (GlyphVector.getVisualBounds)', () => {
   it('escala os limites medidos em 1000 px e posiciona os glifos pelos avanços arredondados em S', () => {
     // Contexto falso: contorno = avanço linear; ascent 8 e descent 2 em qualquer tamanho.

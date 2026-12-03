@@ -1,0 +1,644 @@
+{
+  "measurementOnly": true,
+  "environment": {
+    "os": "Windows_NT 10.0.22631",
+    "cpu": "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz",
+    "threads": 6,
+    "chromium": "159.0.8154.6",
+    "headless": true,
+    "state": "tasks-notes-max",
+    "server": "Vite dev"
+  },
+  "scenarios": [
+    {
+      "dpr": 1,
+      "cpu": 1,
+      "first": {
+        "paintMs": 267,
+        "sinceNavigationMs": 547.6000000005588,
+        "runs": [
+          {
+            "start": 316,
+            "rafAtStart": 13,
+            "allocated": 55159756,
+            "canvases": 285,
+            "largest": 4146296,
+            "maxWidth": 1397,
+            "maxHeight": 774,
+            "end": 589.1999999992549,
+            "ms": 273.19999999925494,
+            "framesDuring": 0
+          },
+          {
+            "start": 278.70000000018626,
+            "rafAtStart": 16,
+            "allocated": 55159756,
+            "canvases": 285,
+            "largest": 4146296,
+            "maxWidth": 1397,
+            "maxHeight": 774,
+            "end": 545.7000000001863,
+            "ms": 267,
+            "framesDuring": 0
+          },
+          {
+            "start": 295,
+            "rafAtStart": 17,
+            "allocated": 55159756,
+            "canvases": 285,
+            "largest": 4146296,
+            "maxWidth": 1397,
+            "maxHeight": 774,
+            "end": 547.6000000005588,
+            "ms": 252.6000000005588,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "cold": {
+        "medianMs": 74.20000000018626,
+        "maxMs": 190.29999999981374,
+        "paints": [
+          {
+            "size": "1500x800",
+            "start": 1005.5,
+            "rafAtStart": 46,
+            "allocated": 14530100,
+            "canvases": 244,
+            "largest": 4782000,
+            "maxWidth": 1500,
+            "maxHeight": 797,
+            "end": 1077.2999999998137,
+            "ms": 71.79999999981374,
+            "framesDuring": 0
+          },
+          {
+            "size": "1600x860",
+            "start": 1288,
+            "rafAtStart": 60,
+            "allocated": 15091392,
+            "canvases": 237,
+            "largest": 5440000,
+            "maxWidth": 1600,
+            "maxHeight": 850,
+            "end": 1478.2999999998137,
+            "ms": 190.29999999981374,
+            "framesDuring": 0
+          },
+          {
+            "size": "1280x680",
+            "start": 1686.9000000003725,
+            "rafAtStart": 74,
+            "allocated": 12214992,
+            "canvases": 246,
+            "largest": 3481600,
+            "maxWidth": 1280,
+            "maxHeight": 701,
+            "end": 1868.5,
+            "ms": 181.59999999962747,
+            "framesDuring": 0
+          },
+          {
+            "size": "1700x900",
+            "start": 2088.100000000559,
+            "rafAtStart": 87,
+            "allocated": 16435064,
+            "canvases": 240,
+            "largest": 6098400,
+            "maxWidth": 1694,
+            "maxHeight": 900,
+            "end": 2158.5,
+            "ms": 70.3999999994412,
+            "framesDuring": 0
+          },
+          {
+            "size": "1920x1080",
+            "start": 2354.2999999998137,
+            "rafAtStart": 100,
+            "allocated": 18560824,
+            "canvases": 231,
+            "largest": 7833600,
+            "maxWidth": 1920,
+            "maxHeight": 1020,
+            "end": 2428.5,
+            "ms": 74.20000000018626,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "repaint": {
+        "medianMs": 21,
+        "maxMs": 64.5
+      },
+      "memory": {
+        "cacheFirst": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "cacheAfterCold": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "processesFirst": {
+          "browser": 50323456,
+          "renderer": 195866624,
+          "GPU": 45641728,
+          "network.mojom.NetworkService": 50008064
+        },
+        "filled": {
+          "cache": {
+            "entries": 0,
+            "bytes": 0
+          },
+          "processes": {
+            "browser": 51892224,
+            "renderer": 724844544,
+            "GPU": 61943808,
+            "network.mojom.NetworkService": 50081792
+          }
+        }
+      },
+      "continuous": {
+        "requests": 60,
+        "intervalMs": 50,
+        "dragMs": 3651,
+        "paints": 35,
+        "paintMsMedian": 92.09999999962747,
+        "paintMsMax": 169.29999999981374,
+        "paintsWithFrameDuring": 0,
+        "longTasks": 34,
+        "longTaskMaxMs": 172,
+        "screencastFrames": 29,
+        "frameGapMsMedian": 113.19494247436523,
+        "frameGapMsMax": 271.84391021728516
+      }
+    },
+    {
+      "dpr": 1,
+      "cpu": 4,
+      "first": {
+        "paintMs": 1727.5999999996275,
+        "sinceNavigationMs": 3005.7999999998137,
+        "runs": [
+          {
+            "start": 1278.2000000001863,
+            "rafAtStart": 17,
+            "allocated": 55159756,
+            "canvases": 285,
+            "largest": 4146296,
+            "maxWidth": 1397,
+            "maxHeight": 774,
+            "end": 3005.7999999998137,
+            "ms": 1727.5999999996275,
+            "framesDuring": 0
+          },
+          {
+            "start": 1227.7999999998137,
+            "rafAtStart": 27,
+            "allocated": 55159756,
+            "canvases": 285,
+            "largest": 4146296,
+            "maxWidth": 1397,
+            "maxHeight": 774,
+            "end": 3114.2999999998137,
+            "ms": 1886.5,
+            "framesDuring": 0
+          },
+          {
+            "start": 1021.8999999994412,
+            "rafAtStart": 20,
+            "allocated": 55159756,
+            "canvases": 285,
+            "largest": 4146296,
+            "maxWidth": 1397,
+            "maxHeight": 774,
+            "end": 2448.899999999441,
+            "ms": 1427,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "cold": {
+        "medianMs": 774.7999999998137,
+        "maxMs": 1200.2000000001863,
+        "paints": [
+          {
+            "size": "1500x800",
+            "start": 2988.199999999255,
+            "rafAtStart": 49,
+            "allocated": 14530100,
+            "canvases": 244,
+            "largest": 4782000,
+            "maxWidth": 1500,
+            "maxHeight": 797,
+            "end": 3812.7999999998137,
+            "ms": 824.6000000005588,
+            "framesDuring": 0
+          },
+          {
+            "size": "1600x860",
+            "start": 4104.399999999441,
+            "rafAtStart": 64,
+            "allocated": 15091392,
+            "canvases": 237,
+            "largest": 5440000,
+            "maxWidth": 1600,
+            "maxHeight": 850,
+            "end": 4851.799999999814,
+            "ms": 747.4000000003725,
+            "framesDuring": 0
+          },
+          {
+            "size": "1280x680",
+            "start": 5335.699999999255,
+            "rafAtStart": 78,
+            "allocated": 12214992,
+            "canvases": 246,
+            "largest": 3481600,
+            "maxWidth": 1280,
+            "maxHeight": 701,
+            "end": 5900.399999999441,
+            "ms": 564.7000000001863,
+            "framesDuring": 0
+          },
+          {
+            "size": "1700x900",
+            "start": 6112.899999999441,
+            "rafAtStart": 91,
+            "allocated": 16435064,
+            "canvases": 240,
+            "largest": 6098400,
+            "maxWidth": 1694,
+            "maxHeight": 900,
+            "end": 7313.0999999996275,
+            "ms": 1200.2000000001863,
+            "framesDuring": 0
+          },
+          {
+            "size": "1920x1080",
+            "start": 7651.5999999996275,
+            "rafAtStart": 105,
+            "allocated": 18560824,
+            "canvases": 231,
+            "largest": 7833600,
+            "maxWidth": 1920,
+            "maxHeight": 1020,
+            "end": 8426.399999999441,
+            "ms": 774.7999999998137,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "repaint": {
+        "medianMs": 166,
+        "maxMs": 257.5
+      },
+      "memory": {
+        "cacheFirst": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "cacheAfterCold": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "processesFirst": {
+          "browser": 91652096,
+          "renderer": 199057408,
+          "GPU": 96780288,
+          "network.mojom.NetworkService": 97009664
+        },
+        "filled": null
+      },
+      "continuous": {
+        "requests": 60,
+        "intervalMs": 50,
+        "dragMs": 4188,
+        "paints": 7,
+        "paintMsMedian": 813.9000000003725,
+        "paintMsMax": 1031.300000000745,
+        "paintsWithFrameDuring": 0,
+        "longTasks": 7,
+        "longTaskMaxMs": 1045,
+        "screencastFrames": 8,
+        "frameGapMsMedian": 862.3180389404297,
+        "frameGapMsMax": 1029.8969745635986
+      }
+    },
+    {
+      "dpr": 2,
+      "cpu": 1,
+      "first": {
+        "paintMs": 387.30000000074506,
+        "sinceNavigationMs": 896.6000000005588,
+        "runs": [
+          {
+            "start": 509.29999999981374,
+            "rafAtStart": 24,
+            "allocated": 72167092,
+            "canvases": 217,
+            "largest": 16585184,
+            "maxWidth": 2794,
+            "maxHeight": 1484,
+            "end": 896.6000000005588,
+            "ms": 387.30000000074506,
+            "framesDuring": 0
+          },
+          {
+            "start": 375.79999999981374,
+            "rafAtStart": 22,
+            "allocated": 72167092,
+            "canvases": 217,
+            "largest": 16585184,
+            "maxWidth": 2794,
+            "maxHeight": 1484,
+            "end": 737.9000000003725,
+            "ms": 362.1000000005588,
+            "framesDuring": 0
+          },
+          {
+            "start": 410.3999999994412,
+            "rafAtStart": 23,
+            "allocated": 72167092,
+            "canvases": 217,
+            "largest": 16585184,
+            "maxWidth": 2794,
+            "maxHeight": 1484,
+            "end": 898.2000000001863,
+            "ms": 487.80000000074506,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "cold": {
+        "medianMs": 190.3999999994412,
+        "maxMs": 296.90000000037253,
+        "paints": [
+          {
+            "size": "1500x800",
+            "start": 1704.8999999994412,
+            "rafAtStart": 71,
+            "allocated": 35007300,
+            "canvases": 181,
+            "largest": 19128000,
+            "maxWidth": 3000,
+            "maxHeight": 1594,
+            "end": 1862,
+            "ms": 157.1000000005588,
+            "framesDuring": 0
+          },
+          {
+            "size": "1600x860",
+            "start": 2121.7000000001863,
+            "rafAtStart": 85,
+            "allocated": 37831364,
+            "canvases": 174,
+            "largest": 21760000,
+            "maxWidth": 3200,
+            "maxHeight": 1700,
+            "end": 2312.0999999996275,
+            "ms": 190.3999999994412,
+            "framesDuring": 0
+          },
+          {
+            "size": "1280x680",
+            "start": 2560.2999999998137,
+            "rafAtStart": 98,
+            "allocated": 26238480,
+            "canvases": 173,
+            "largest": 13926400,
+            "maxWidth": 2560,
+            "maxHeight": 1360,
+            "end": 2694,
+            "ms": 133.70000000018626,
+            "framesDuring": 0
+          },
+          {
+            "size": "1700x900",
+            "start": 2960.0999999996275,
+            "rafAtStart": 112,
+            "allocated": 42932352,
+            "canvases": 180,
+            "largest": 24393600,
+            "maxWidth": 3388,
+            "maxHeight": 1800,
+            "end": 3163,
+            "ms": 202.90000000037253,
+            "framesDuring": 0
+          },
+          {
+            "size": "1920x1080",
+            "start": 3453.7999999998137,
+            "rafAtStart": 126,
+            "allocated": 53116908,
+            "canvases": 178,
+            "largest": 31334400,
+            "maxWidth": 3840,
+            "maxHeight": 2040,
+            "end": 3750.7000000001863,
+            "ms": 296.90000000037253,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "repaint": {
+        "medianMs": 55.60000000055879,
+        "maxMs": 139.5
+      },
+      "memory": {
+        "cacheFirst": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "cacheAfterCold": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "processesFirst": {
+          "browser": 72753152,
+          "renderer": 287924224,
+          "GPU": 83587072,
+          "network.mojom.NetworkService": 73076736
+        },
+        "filled": {
+          "cache": {
+            "entries": 0,
+            "bytes": 0
+          },
+          "processes": {
+            "browser": 76165120,
+            "renderer": 1515896832,
+            "GPU": 133648384,
+            "network.mojom.NetworkService": 73154560
+          }
+        }
+      },
+      "continuous": {
+        "requests": 60,
+        "intervalMs": 50,
+        "dragMs": 3935,
+        "paints": 18,
+        "paintMsMedian": 208.09999999962747,
+        "paintMsMax": 396.90000000037253,
+        "paintsWithFrameDuring": 0,
+        "longTasks": 18,
+        "longTaskMaxMs": 410,
+        "screencastFrames": 19,
+        "frameGapMsMedian": 235.95809936523438,
+        "frameGapMsMax": 503.4210681915283
+      }
+    },
+    {
+      "dpr": 2,
+      "cpu": 4,
+      "first": {
+        "paintMs": 2213.2000000001863,
+        "sinceNavigationMs": 3324.2999999998137,
+        "runs": [
+          {
+            "start": 802.7000000001863,
+            "rafAtStart": 25,
+            "allocated": 72167092,
+            "canvases": 217,
+            "largest": 16585184,
+            "maxWidth": 2794,
+            "maxHeight": 1484,
+            "end": 3015.9000000003725,
+            "ms": 2213.2000000001863,
+            "framesDuring": 0
+          },
+          {
+            "start": 1149,
+            "rafAtStart": 19,
+            "allocated": 72167092,
+            "canvases": 217,
+            "largest": 16585184,
+            "maxWidth": 2794,
+            "maxHeight": 1484,
+            "end": 3324.2999999998137,
+            "ms": 2175.2999999998137,
+            "framesDuring": 0
+          },
+          {
+            "start": 1315.699999999255,
+            "rafAtStart": 24,
+            "allocated": 72167092,
+            "canvases": 217,
+            "largest": 16585184,
+            "maxWidth": 2794,
+            "maxHeight": 1484,
+            "end": 4303,
+            "ms": 2987.300000000745,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "cold": {
+        "medianMs": 1225.5,
+        "maxMs": 1838.699999999255,
+        "paints": [
+          {
+            "size": "1500x800",
+            "start": 5159.699999999255,
+            "rafAtStart": 49,
+            "allocated": 35007300,
+            "canvases": 181,
+            "largest": 19128000,
+            "maxWidth": 3000,
+            "maxHeight": 1594,
+            "end": 6321.5999999996275,
+            "ms": 1161.9000000003725,
+            "framesDuring": 0
+          },
+          {
+            "size": "1600x860",
+            "start": 7071.399999999441,
+            "rafAtStart": 62,
+            "allocated": 37831364,
+            "canvases": 174,
+            "largest": 21760000,
+            "maxWidth": 3200,
+            "maxHeight": 1700,
+            "end": 8492.599999999627,
+            "ms": 1421.2000000001863,
+            "framesDuring": 0
+          },
+          {
+            "size": "1280x680",
+            "start": 9246.599999999627,
+            "rafAtStart": 77,
+            "allocated": 26238480,
+            "canvases": 173,
+            "largest": 13926400,
+            "maxWidth": 2560,
+            "maxHeight": 1360,
+            "end": 10472.099999999627,
+            "ms": 1225.5,
+            "framesDuring": 0
+          },
+          {
+            "size": "1700x900",
+            "start": 11152,
+            "rafAtStart": 86,
+            "allocated": 42932352,
+            "canvases": 180,
+            "largest": 24393600,
+            "maxWidth": 3388,
+            "maxHeight": 1800,
+            "end": 12990.699999999255,
+            "ms": 1838.699999999255,
+            "framesDuring": 0
+          },
+          {
+            "size": "1920x1080",
+            "start": 13431.699999999255,
+            "rafAtStart": 100,
+            "allocated": 53116908,
+            "canvases": 178,
+            "largest": 31334400,
+            "maxWidth": 3840,
+            "maxHeight": 2040,
+            "end": 14557.399999999441,
+            "ms": 1125.7000000001863,
+            "framesDuring": 0
+          }
+        ]
+      },
+      "repaint": {
+        "medianMs": 508.70000000018626,
+        "maxMs": 546.4000000003725
+      },
+      "memory": {
+        "cacheFirst": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "cacheAfterCold": {
+          "entries": 0,
+          "bytes": 0
+        },
+        "processesFirst": {
+          "browser": 92045312,
+          "renderer": 303202304,
+          "GPU": 109330432,
+          "network.mojom.NetworkService": 97931264
+        },
+        "filled": null
+      },
+      "continuous": {
+        "requests": 60,
+        "intervalMs": 50,
+        "dragMs": 4140,
+        "paints": 8,
+        "paintMsMedian": 663.6000000005588,
+        "paintMsMax": 1182.5999999996275,
+        "paintsWithFrameDuring": 0,
+        "longTasks": 10,
+        "longTaskMaxMs": 1303,
+        "screencastFrames": 9,
+        "frameGapMsMedian": 750.2889633178711,
+        "frameGapMsMax": 1575.4480361938477
+      }
+    }
+  ]
+}

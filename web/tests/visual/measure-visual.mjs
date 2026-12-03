@@ -18,8 +18,8 @@ const sizes = [{ width: 1397, height: 742 }, { width: 1920, height: 1080 }]
 const baseReportDir = path.join(root, 'tests/visual/reports/etapa4')
 // VISUAL_OUT permite medir um experimento sem sobrescrever o relatório.
 const reportDir = process.env.VISUAL_OUT ? path.resolve(process.env.VISUAL_OUT) : baseReportDir
-// "Antes" desta rodada: capturas do commit ecbf8cb, guardadas em pre-arrows-dash/.
-const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-arrows-dash')
+// "Antes" desta rodada: capturas do commit df78f5e, guardadas em pre-path2d/.
+const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-path2d')
 const referenceDir = path.join(root, 'tests/references/java/stage4')
 const assetsDir = path.join(root, 'public/assets')
 const probe = JSON.parse(await readFile(path.join(root, 'tests/fixtures/java/text-metrics.json'), 'utf8'))

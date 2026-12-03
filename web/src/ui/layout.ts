@@ -28,6 +28,17 @@ export const Layout = {
     if (top === undefined || bottom === undefined) throw new RangeError('índice de linha inválido')
     return mock(381, top, 938, bottom)
   },
+  /** MainScene.noteRect. */
+  noteRect(index: number): Rect {
+    const a = this.notesArea, width = a.width - 23
+    return { x: a.x + a.width / 2 - width / 2, y: a.y + 6 + index * 38, width, height: 34 }
+  },
+  /** MainScene.noteAddRect: botão “+” abaixo do último bilhete (count = bilhetes existentes). */
+  noteAddRect(count: number): Rect {
+    const a = this.notesArea, last = count ? this.noteRect(count - 1) : null
+    const cy = last ? Math.min(a.y + a.height - 16, last.y + last.height + 24) : a.y + 88
+    return { x: a.x + a.width / 2 - 14, y: cy - 14, width: 28, height: 28 }
+  },
   card(index: number): Rect {
     const first = mock(381, 0, 938, 0)
     return { x: first.x, y: 248 + (334 - (3 * 74 + 2 * 34)) / 2 + index * 108, width: first.width, height: 74 }

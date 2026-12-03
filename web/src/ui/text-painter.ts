@@ -1,4 +1,5 @@
-import { bodyFont, displayFont } from './fonts'
+import outlines from 'virtual:glyph-outlines'
+import { bodyFont, displayFont, FONT_FAMILY } from './fonts'
 
 export interface FittedText { readonly text: string; readonly font: string; readonly scale: number; readonly truncated: boolean }
 export interface TextBounds { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
@@ -96,99 +97,36 @@ function layerCanvas(width: number, height: number): HTMLCanvasElement | Offscre
     : Object.assign(document.createElement('canvas'), { width, height })
 }
 
-/** Fator de supersampling da cobertura (potência de 2: reduzido por médias 2×2 exatas). */
-export const COVERAGE_SUPERSAMPLE = 16
-
-type CoverageEntry = {
-  readonly stroke: HTMLCanvasElement | OffscreenCanvas | null; readonly strokeAlpha: number
-  readonly fill: HTMLCanvasElement | OffscreenCanvas; readonly dx: number; readonly dy: number
-}
-/** Camadas de cobertura já reduzidas; a mais antiga sai quando a tabela enche (memória, não aparência). */
-const COVERAGE_CACHE_ENTRIES = 512
-const coverageCache = new Map<string, CoverageEntry>()
-
 type Glyphs = readonly { readonly text: string; readonly x: number }[]
-type Layer2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
-function context2d(canvas: HTMLCanvasElement | OffscreenCanvas): Layer2D | null {
-  const g = canvas.getContext('2d') as Layer2D | null
-  return g && typeof g.fillText === 'function' && typeof g.drawImage === 'function' && typeof g.transform === 'function' ? g : null
-}
+/** Um Path2D por code point, em unidades da fonte (contornos gerados em tempo de build). */
+const glyphPaths = new Map<number, Path2D>()
 
 /**
- * Cobertura geométrica, como o Marlin do Java ao preencher/traçar a forma do texto. A máscara de
- * texto do Chromium (gama e contraste do DirectWrite) cobre ~13% mais área que o contorno exato.
- * Desenhada a 16× numa camada alinhada à grade de pixels do dispositivo, e reduzida por médias 2×2
- * (bilinear em ½ exato), a borda fica com cobertura linear e a baseline em 1/16 px, não inteira.
- * Devolve false quando não há canvas (testes em Node): draw segue no caminho direto.
- * A camada pronta fica em cache: a repintura só compõe imagens.
+ * A forma do texto como o Java a monta: GlyphVector.getOutline de todos os glifos numa só forma, no
+ * tamanho de dispositivo truncado em 26.6 e nas posições arredondadas (advances). Caracteres sem
+ * contorno na fonte ficam em `missing`. Devolve null sem Path2D (testes em Node) ou noutra fonte.
  */
-function drawCoverage(ctx: CanvasRenderingContext2D, text: string, font: string, glyphs: Glyphs, baseline: number,
-  fill: CanvasPaint, outline: string | undefined, outlineWidth: number): boolean {
-  if (typeof ctx.getTransform !== 'function' || typeof ctx.drawImage !== 'function' || glyphs.length === 0) return false
-  if (typeof OffscreenCanvas === 'undefined' && typeof document === 'undefined') return false
-  const bounds = visualBounds(ctx, text, font)
-  ctx.font = font
-  if (!bounds) return true
-  const t = ctx.getTransform(), margin = (outline && outlineWidth > 0 ? outlineWidth / 2 : 0) + 2
-  const x0 = glyphs[0].x + bounds.x - margin, x1 = glyphs[0].x + bounds.x + bounds.width + margin
-  const y0 = baseline + bounds.y - margin, y1 = baseline + bounds.y + bounds.height + margin
-  const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([px, py]) => [t.a * px + t.c * py + t.e, t.b * px + t.d * py + t.f])
-  const left = Math.floor(Math.min(...corners.map(c => c[0]))) - 1, top = Math.floor(Math.min(...corners.map(c => c[1]))) - 1
-  const width = Math.ceil(Math.max(...corners.map(c => c[0]))) + 1 - left, height = Math.ceil(Math.max(...corners.map(c => c[1]))) + 1 - top
-  // A camada depende só do texto, das cores, da parte linear da transformação e da fração subpixel da
-  // origem no dispositivo; a parte inteira apenas desloca a composição. Repinturas reaproveitam a camada.
-  const ox = t.a * glyphs[0].x + t.c * baseline + t.e, oy = t.b * glyphs[0].x + t.d * baseline + t.f
-  const baseX = Math.floor(ox), baseY = Math.floor(oy)
-  const key = typeof fill === 'string'
-    ? [text, font, fill, outline ?? '', outlineWidth, t.a, t.b, t.c, t.d, (ox - baseX).toFixed(4), (oy - baseY).toFixed(4)].join('|') : null
-  let entry = key ? coverageCache.get(key) : undefined
-  if (!entry) {
-    const k = COVERAGE_SUPERSAMPLE
-    const coverage = (paint: (g: Layer2D) => void): HTMLCanvasElement | OffscreenCanvas | null => {
-      let canvas = layerCanvas(width * k, height * k)
-      const g = context2d(canvas)
-      if (!g) return null
-      g.setTransform(k, 0, 0, k, -left * k, -top * k); g.transform(t.a, t.b, t.c, t.d, t.e, t.f)
-      prepareTextContext(g as CanvasRenderingContext2D); g.font = font
-      paint(g)
-      for (let size = k; size > 1; size /= 2) {
-        const half = layerCanvas(width * size / 2, height * size / 2), h = context2d(half)
-        if (!h) return null
-        h.imageSmoothingEnabled = true; h.imageSmoothingQuality = 'low'
-        h.drawImage(canvas, 0, 0, width * size, height * size, 0, 0, width * size / 2, height * size / 2)
-        canvas = half
-      }
-      return canvas
-    }
-    let stroke: HTMLCanvasElement | OffscreenCanvas | null = null, strokeAlpha = 1
-    if (outline && outlineWidth > 0) {
-      const { opaque, alpha } = splitAlpha(outline)
-      stroke = coverage(g => { g.strokeStyle = opaque; g.lineWidth = outlineWidth; for (const glyph of glyphs) g.strokeText(glyph.text, glyph.x, baseline) })
-      if (!stroke) return false
-      strokeAlpha = alpha
-    }
-    const fillLayer = coverage(g => { g.fillStyle = fill; for (const glyph of glyphs) g.fillText(glyph.text, glyph.x, baseline) })
-    if (!fillLayer) return false
-    entry = { stroke, strokeAlpha, fill: fillLayer, dx: left - baseX, dy: top - baseY }
-    if (key) {
-      if (coverageCache.size >= COVERAGE_CACHE_ENTRIES) coverageCache.delete(coverageCache.keys().next().value as string)
-      coverageCache.set(key, entry)
-    }
+function textShape(ctx: CanvasRenderingContext2D, font: string, glyphs: Glyphs, baseline: number): { shape: Path2D; missing: Glyphs } | null {
+  if (typeof Path2D === 'undefined' || typeof DOMMatrix === 'undefined' || !font.includes(FONT_FAMILY)) return null
+  const scale = deviceScale(ctx)
+  const unit = Math.floor(fontSize(font) * scale * 64) / (64 * scale) / outlines.unitsPerEm
+  const shape = new Path2D(), missing: { text: string; x: number }[] = []
+  for (const glyph of glyphs) {
+    const code = glyph.text.codePointAt(0) as number, data = outlines.glyphs[code]
+    if (data === undefined) { missing.push(glyph); continue }
+    if (!data) continue
+    let path = glyphPaths.get(code)
+    if (!path) glyphPaths.set(code, path = new Path2D(data))
+    shape.addPath(path, new DOMMatrix([unit, 0, 0, unit, glyph.x, baseline]))
   }
-  const composite = (layer: HTMLCanvasElement | OffscreenCanvas, alpha: number) => {
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= alpha; ctx.drawImage(layer, baseX + entry.dx, baseY + entry.dy); ctx.restore()
-  }
-  if (entry.stroke) composite(entry.stroke, entry.strokeAlpha)
-  composite(entry.fill, 1)
-  return true
+  return { shape, missing }
 }
 
 /**
- * Duas passadas globais, como TextPainter.draw: todos os contornos e depois todos os preenchimentos.
- * O Java traça o contorno de uma única forma com todos os glifos; com contorno semitransparente os
- * traços vizinhos sobrepostos não podem somar alfa. Por isso o contorno vai opaco para uma camada,
- * composta uma única vez com o alfa da cor.
+ * Como TextPainter.draw: um traço e depois um preenchimento da forma com todos os glifos (Path2D).
+ * No caminho por fillText os contornos vizinhos são traços separados; com contorno semitransparente
+ * eles vão opacos para uma camada, composta uma única vez com o alfa da cor, para o alfa não somar.
  */
 export function draw(ctx: CanvasRenderingContext2D, text: string, font: string, x: number, baseline: number,
   fill: CanvasPaint, outline?: string, outlineWidth = 0): void {
@@ -200,23 +138,27 @@ export function draw(ctx: CanvasRenderingContext2D, text: string, font: string, 
     glyphs.push({ text: glyph, x: advance })
     advance += steps[index++] ?? 0
   }
-  if (drawCoverage(ctx, text, font, glyphs, baseline, fill, outline, outlineWidth)) return
+  const outlined = textShape(ctx, font, glyphs, baseline)
+  // Sem contornos (Node, outra fonte) tudo sai por fillText; com eles, só o que a fonte não tem.
+  const plain = outlined ? outlined.missing : glyphs
   if (outline && outlineWidth > 0) {
     const { opaque, alpha } = splitAlpha(outline)
-    if (alpha < 1) {
+    if (!outlined && alpha < 1) {
       const layer = layerCanvas(ctx.canvas.width, ctx.canvas.height)
       const l = layer.getContext('2d') as CanvasRenderingContext2D
       l.setTransform(ctx.getTransform()); prepareTextContext(l); l.font = font
       l.strokeStyle = opaque; l.lineWidth = outlineWidth
-      for (const glyph of glyphs) l.strokeText(glyph.text, glyph.x, baseline)
+      for (const glyph of plain) l.strokeText(glyph.text, glyph.x, baseline)
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= alpha; ctx.drawImage(layer, 0, 0); ctx.restore()
     } else {
       ctx.strokeStyle = outline; ctx.lineWidth = outlineWidth
-      for (const glyph of glyphs) ctx.strokeText(glyph.text, glyph.x, baseline)
+      if (outlined) ctx.stroke(outlined.shape)
+      for (const glyph of plain) ctx.strokeText(glyph.text, glyph.x, baseline)
     }
   }
   ctx.fillStyle = fill
-  for (const glyph of glyphs) ctx.fillText(glyph.text, glyph.x, baseline)
+  if (outlined) ctx.fill(outlined.shape)
+  for (const glyph of plain) ctx.fillText(glyph.text, glyph.x, baseline)
 }
 
 /**
