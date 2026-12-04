@@ -5,8 +5,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createServer } from 'vite'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 
+// BROWSER=firefox ou webkit roda o mesmo roteiro nos outros motores.
+const engineName = process.env.BROWSER ?? 'chromium', engine = playwright[engineName]
 const root = process.cwd()
 const profileRoot = await mkdtemp(path.join(tmpdir(), 'mydiary-interaction-'))
 const port = 4188
@@ -23,7 +25,7 @@ try {
   const { Layout } = await server.ssrLoadModule('/src/ui/layout.ts')
   const { checkRect, closeRect, toggleRect, noteCloseRect } = await server.ssrLoadModule('/src/ui/scene-hit.ts')
   const url = `http://127.0.0.1:${port}/`
-  context = await chromium.launchPersistentContext(path.join(profileRoot, 'profile'), { headless: true, viewport: size, deviceScaleFactor: 1 })
+  context = await engine.launchPersistentContext(path.join(profileRoot, 'profile'), { headless: true, viewport: size, deviceScaleFactor: 1 })
 
   const watch = page => {
     page.on('pageerror', e => errors.push(e.message))
@@ -185,7 +187,7 @@ try {
   equal(await notes(), ['Comprar pão e leite', 'Da primeira aba'], 'a aba atrasada não sobrescreve')
 
   equal(errors, [], 'erros no navegador')
-  console.log(`Interação no Chromium ${context.browser()?.version() ?? 'n/d'}: ok; ${compared} estados com redesenho parcial idêntico à repintura completa.`)
+  console.log(`Interação no ${engineName} ${context.browser()?.version() ?? 'n/d'}: ok; ${compared} estados com redesenho parcial idêntico à repintura completa.`)
 } finally {
   await context?.close()
   await server.close()

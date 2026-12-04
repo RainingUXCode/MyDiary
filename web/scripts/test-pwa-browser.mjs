@@ -6,8 +6,10 @@ import { readFile, rm } from 'node:fs/promises'
 import http from 'node:http'
 import path from 'node:path'
 import { build, createServer } from 'vite'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 
+// BROWSER=firefox ou webkit roda o mesmo roteiro nos outros motores.
+const engineName = process.env.BROWSER ?? 'chromium', engine = playwright[engineName]
 const root = process.cwd(), work = path.join(root, '.tmp/pwa'), port = 4193
 const size = { width: 1397, height: 742 } // escala 1: coordenadas lógicas = coordenadas da página
 const errors = []
@@ -26,14 +28,22 @@ function wav(seconds) {
 
 /** Registra <audio>, AudioContext, play() e efeitos disparados, sem mudar o comportamento. */
 function observeAudio() {
-  const Original = window.Audio, Context = window.AudioContext
+  const Original = window.Audio, Context = window.AudioContext // o WebKit do Playwright no Windows não tem Web Audio
   window.__audios = []; window.__effects = 0; window.__contexts = 0; window.__plays = 0
   window.Audio = function () { const audio = new Original(); window.__audios.push(audio); return audio }
-  window.AudioContext = class extends Context { constructor(...args) { super(...args); window.__contexts++ } }
+  if (Context) window.AudioContext = class extends Context { constructor(...args) { super(...args); window.__contexts++ } }
   const play = HTMLMediaElement.prototype.play
   HTMLMediaElement.prototype.play = function (...args) { window.__plays++; return play.apply(this, args) }
-  const start = AudioBufferSourceNode.prototype.start
-  AudioBufferSourceNode.prototype.start = function (...args) { window.__effects++; return start.apply(this, args) }
+  if (window.AudioBufferSourceNode) {
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) { window.__effects++; return start.apply(this, args) }
+  }
+  // Firefox do Playwright: com o seletor interceptado, o nativo é dado como cancelado antes de os arquivos chegarem.
+  if (navigator.userAgent.includes('Firefox')) {
+    HTMLInputElement.prototype.addEventListener = function (type, ...args) {
+      if (!(type === 'cancel' && this.type === 'file')) EventTarget.prototype.addEventListener.call(this, type, ...args)
+    }
+  }
 }
 
 // Três builds: A, B (versão nova) e C (nova, mas com um arquivo que o servidor não entrega).
@@ -91,8 +101,16 @@ try {
   }
 
   await start()
-  browser = await chromium.launch()
-  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 })
+  const options = { viewport: size, deviceScaleFactor: 1 }
+  let context
+  if (engineName === 'webkit') {
+    // O WebKit sem perfil não guarda Blob no IndexedDB (como a navegação privada): perfil em disco.
+    context = await engine.launchPersistentContext(path.join(work, 'profile'), options)
+    browser = { close: () => context.close(), version: () => context.browser()?.version() ?? 'n/d' }
+  } else {
+    browser = await engine.launch()
+    context = await browser.newContext(options)
+  }
   await context.addInitScript(observeAudio)
   const ready = async page => {
     await page.waitForTimeout(40)
@@ -104,6 +122,7 @@ try {
   }
   const open = async () => { const page = await context.newPage(); watch(page); await page.goto(url); await ready(page); return page }
   let page = await open()
+  const webAudio = await page.evaluate(() => typeof AudioContext !== 'undefined')
 
   const center = r => [r.x + r.width / 2, r.y + r.height / 2]
   const tap = r => page.mouse.click(...center(r))
@@ -154,7 +173,7 @@ try {
     equal(await page.getAttribute('canvas', 'data-effects'), 'true', 'quadros ligados')
     await page.waitForSelector('canvas[data-effects="false"][data-settled="true"]', { timeout: 15000 })
     equal(await overlayPixels(), 0, `a comemoração deveria sumir (${name})`)
-    check((await sound()).effects > before, `som (${name})`)
+    check(!webAudio || (await sound()).effects > before, `som (${name})`)
     await sameAsFullRepaint(name)
   }
   await celebrate(0, 'estrela 1')
@@ -171,7 +190,7 @@ try {
   const scored = (await sound()).effects
   await tap(hit.checkRect(Layout.row(3))); await page.waitForTimeout(450)
   equal(await overlayPixels(), 0, 'observador desligado: sem comemoração')
-  check((await sound()).effects > scored, 'observador desligado: o som continua')
+  check(!webAudio || (await sound()).effects > scored, 'observador desligado: o som continua')
   await ready(page)
 
   // Uso offline: Service Worker no controle e as sete músicas guardadas em segundo plano.
@@ -220,8 +239,9 @@ try {
   })
   const song = await readFile(path.join(dirs.a, 'assets/music/sweet-morning.mp3'))
   equal(range, { status: 206, range: `bytes 100-199/${song.length}`, bytes: [...song.subarray(100, 200)] }, 'pedido parcial atendido pelo cache')
-  await click(Layout.playerPause); await advancing()
-  await click(Layout.playerPause)
+  // No WebKit do Playwright no Windows o <audio> não toca offline, mesmo com o pedido parcial respondido acima.
+  const playsOffline = !(engineName === 'webkit' && process.platform === 'win32')
+  if (playsOffline) { await click(Layout.playerPause); await advancing(); await click(Layout.playerPause) }
   await page.waitForTimeout(600)
   const offlineSaved = await database()
 
@@ -268,7 +288,7 @@ try {
   equal(await database(), updatedSaved, 'IndexedDB intacto (download incompleto)')
 
   equal(errors, [], 'erros no navegador')
-  console.log(`PWA no Chromium ${browser.version()}: ok; comemorações, offline, atualização com IndexedDB intacto e primeiro gesto; ${compared} repousos idênticos à repintura completa.`)
+  console.log(`PWA no ${engineName} ${browser.version()}: ok; comemorações, offline, atualização com IndexedDB intacto e primeiro gesto; ${compared} repousos idênticos à repintura completa${playsOffline ? '' : '; música offline não verificada'}${webAudio ? '' : '; SEM Web Audio: efeitos sonoros não verificados'}.`)
 } finally {
   await browser?.close()
   if (server?.listening) await stop()

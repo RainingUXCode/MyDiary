@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AppCore } from './app-core'
 import { TestClock, TestIds } from '../test-support'
 import { MemoryDatabase, type DatabasePort, type DatabaseTransaction } from '../persistence/database'
@@ -30,6 +30,14 @@ class FailingDatabase implements DatabasePort {
 }
 
 describe('AppCorePersistence', () => {
+  it('abre mesmo com o pedido de armazenamento persistente sem resposta (Firefox)', async () => {
+    vi.stubGlobal('navigator', { storage: { persist: () => new Promise<boolean>(() => {}) } })
+    try {
+      const app = await open(new MemoryDatabase())
+      expect(app.storagePersisted).toBeUndefined()
+      expect(app.shouldRemindBackup).toBe(false)
+    } finally { vi.unstubAllGlobals() }
+  })
   it('starts fresh without creating a state record', async () => {
     const db = new MemoryDatabase(); const app = await open(db)
     expect(app.service.tasks()).toEqual([])

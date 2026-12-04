@@ -68,8 +68,7 @@ export class AppCore {
   static async open(options: AppCoreOptions): Promise<AppCore> {
     const database = options.database ?? new MemoryDatabase()
     const repository = new DocumentRepository(database, () => options.clock.instant())
-    let storagePersisted: boolean | undefined
-    try { storagePersisted = typeof navigator !== 'undefined' ? await navigator.storage?.persist?.() : undefined } catch { storagePersisted = false }
+    const storagePersisted = await requestPersistence()
     const loadedState = await repository.load('state', decodeState, emptySnapshot())
     const loadedSettings = await repository.load('settings', decodeSettings, ObserverPreferences.allEnabled())
     const notesRepository = new NotesDocumentRepository(database, options.clock)
@@ -148,6 +147,17 @@ class NotesDocumentRepository {
     this.revision = await this.database.put('notes', encodeNotes(notes), this.revision || null)
     return this.revision
   }
+}
+
+/** Espera máxima pela resposta de persist(): no Firefox ela só vem quando a pessoa responde ao pedido de permissão. */
+const PERSIST_WAIT_MILLIS = 500
+
+/** Pede armazenamento persistente sem deixar a abertura parada: sem resposta a tempo, fica indefinido. */
+async function requestPersistence(): Promise<boolean | undefined> {
+  if (typeof navigator === 'undefined') return undefined
+  try {
+    return await Promise.race([navigator.storage?.persist?.(), new Promise<undefined>(resolve => { setTimeout(resolve, PERSIST_WAIT_MILLIS) })])
+  } catch { return false }
 }
 
 function emptySnapshot(): AppSnapshot { return Object.freeze({ domain: domainState([], []), history: Object.freeze([]), taskPage: 0 }) }

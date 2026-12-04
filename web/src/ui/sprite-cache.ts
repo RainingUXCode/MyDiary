@@ -1,6 +1,7 @@
 import { assetPaths, type AssetId } from './assets'
 import type { SliceSpec } from './slice-spec'
 import { ImageScaler } from './image-scaler'
+import { newCanvas } from './new-canvas'
 import { SliceRenderer } from './slice-renderer'
 
 /** SpriteCache.Tint do Java: véu branco (hover) ou vinho (pressionado) só sobre os pixels opacos. */
@@ -45,7 +46,7 @@ export class SpriteCache {
     if (!variants) this.tints.set(source, variants = {})
     let out = variants[tint]
     if (!out) {
-      out = new OffscreenCanvas(source.width, source.height)
+      out = newCanvas(source.width, source.height)
       const ctx = out.getContext('2d')!
       ctx.drawImage(source, 0, 0)
       ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = tint === 'hover' ? .2 : .18

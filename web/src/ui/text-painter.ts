@@ -38,6 +38,12 @@ export function deviceScale(ctx: CanvasRenderingContext2D): number {
 }
 
 /**
+ * Fonte de um code point que a Cloud Soft não tem. O WebKit no Windows desenha o ✔ do rodapé como emoji colorido; com a
+ * fonte de símbolos na lista ele sai como texto, como no Java. No Chromium e no Firefox o desenho é o mesmo.
+ */
+const glyphFont = (glyph: string, font: string): string => glyph === '✔' ? `${font}, "Segoe UI Symbol"` : font
+
+/**
  * Avanço de cada glifo como no Java2D com métricas fracionárias desligadas: arredonda em pixels do
  * dispositivo e volta ao espaço lógico (round(avanço·S)/S). Na Cloud Soft o avanço vem da tabela hmtx
  * e passa pelo mesmo ponto fixo 26.6 do FreeType antes de arredondar (10,4976 px → 10,5 → 11); nos
@@ -48,11 +54,11 @@ export function advances(ctx: CanvasRenderingContext2D, text: string, font: stri
   prepareTextContext(ctx)
   const s = deviceScale(ctx)
   const yScale = font.includes(FONT_FAMILY) ? freetypeScale(fontSize(font), s) : undefined
-  let measured = false
+  const measured = withFontSize(font, fontSize(font) * s)
   const result = [...text].map(glyph => {
     const units = yScale === undefined ? undefined : outlines.advances[glyph.codePointAt(0) as number]
     if (units !== undefined) return Math.round(Math.floor((units * (yScale as number) + 32768) / 65536) / 64) / s
-    if (!measured) { ctx.font = withFontSize(font, fontSize(font) * s); measured = true }
+    ctx.font = glyphFont(glyph, measured)
     return Math.round(ctx.measureText(glyph).width) / s
   })
   ctx.font = font
@@ -156,17 +162,18 @@ export function draw(ctx: CanvasRenderingContext2D, text: string, font: string, 
       const l = layer.getContext('2d') as CanvasRenderingContext2D
       l.setTransform(ctx.getTransform()); prepareTextContext(l); l.font = font
       l.strokeStyle = opaque; l.lineWidth = outlineWidth
-      for (const glyph of plain) l.strokeText(glyph.text, glyph.x, baseline)
+      for (const glyph of plain) { l.font = glyphFont(glyph.text, font); l.strokeText(glyph.text, glyph.x, baseline) }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= alpha; ctx.drawImage(layer, 0, 0); ctx.restore()
     } else {
       ctx.strokeStyle = outline; ctx.lineWidth = outlineWidth
       if (outlined) ctx.stroke(outlined.shape)
-      for (const glyph of plain) ctx.strokeText(glyph.text, glyph.x, baseline)
+      for (const glyph of plain) { ctx.font = glyphFont(glyph.text, font); ctx.strokeText(glyph.text, glyph.x, baseline) }
     }
   }
   ctx.fillStyle = fill
   if (outlined) ctx.fill(outlined.shape)
-  for (const glyph of plain) ctx.fillText(glyph.text, glyph.x, baseline)
+  for (const glyph of plain) { ctx.font = glyphFont(glyph.text, font); ctx.fillText(glyph.text, glyph.x, baseline) }
+  ctx.font = font
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { SliceSpec } from './slice-spec'
 import { ImageScaler } from './image-scaler'
+import { newCanvas } from './new-canvas'
 
 export interface SliceGeometry { readonly left: number; readonly right: number; readonly middle: number }
 
@@ -22,7 +23,7 @@ export class SliceRenderer {
   async render(source: CanvasImageSource & { width: number; height: number }, spec: SliceSpec,
     targetWidth: number, targetHeight: number): Promise<OffscreenCanvas> {
     const { left, right, middle } = this.geometry(source.width, source.height, spec, targetWidth, targetHeight)
-    const result = new OffscreenCanvas(targetWidth, targetHeight), ctx = result.getContext('2d')!
+    const result = newCanvas(targetWidth, targetHeight), ctx = result.getContext('2d')!
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'
     if (left > 0) ctx.drawImage(await this.scaler.crop(source, 0, 0, spec.capLeft, source.height, left, targetHeight), 0, 0)
     if (right > 0) ctx.drawImage(await this.scaler.crop(source, source.width - spec.capRight, 0, spec.capRight, source.height, right, targetHeight), targetWidth - right, 0)

@@ -6,14 +6,18 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createServer } from 'vite'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 
+// BROWSER=firefox ou webkit roda o mesmo roteiro nos outros motores.
+const engineName = process.env.BROWSER ?? 'chromium', engine = playwright[engineName]
 const root = process.cwd()
 const profileRoot = await mkdtemp(path.join(tmpdir(), 'mydiary-audio-'))
 const port = 4187
 const server = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { host: '127.0.0.1', port, strictPort: true } })
 const size = { width: 1397, height: 742 } // escala 1: coordenadas lógicas = coordenadas da página
 const contexts = []
+// O WebKit do Playwright no Windows só toca música vinda de uma URL http: nem blob: nem data:.
+const playsBlob = !(engineName === 'webkit' && process.platform === 'win32')
 const errors = []
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -36,8 +40,17 @@ function observeAudio() {
   window.__audios = []
   window.__effects = 0
   window.Audio = function () { const audio = new Original(); window.__audios.push(audio); return audio }
-  const start = AudioBufferSourceNode.prototype.start
-  AudioBufferSourceNode.prototype.start = function (...args) { window.__effects++; return start.apply(this, args) }
+  // O WebKit do Playwright no Windows não tem Web Audio: sem efeitos para contar.
+  if (window.AudioBufferSourceNode) {
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) { window.__effects++; return start.apply(this, args) }
+  }
+  // Firefox do Playwright: com o seletor interceptado, o nativo é dado como cancelado antes de os arquivos chegarem.
+  if (navigator.userAgent.includes('Firefox')) {
+    HTMLInputElement.prototype.addEventListener = function (type, ...args) {
+      if (!(type === 'cancel' && this.type === 'file')) EventTarget.prototype.addEventListener.call(this, type, ...args)
+    }
+  }
 }
 
 try {
@@ -47,17 +60,19 @@ try {
   const url = `http://127.0.0.1:${port}/`
 
   const launch = async name => {
-    const context = await chromium.launchPersistentContext(path.join(profileRoot, name), { headless: true, viewport: size, deviceScaleFactor: 1 })
+    const context = await engine.launchPersistentContext(path.join(profileRoot, name), { headless: true, viewport: size, deviceScaleFactor: 1 })
     contexts.push(context)
     await context.addInitScript(observeAudio)
     return context
   }
   const watch = page => {
     page.on('pageerror', e => errors.push(e.message))
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    // O Firefox reclama da codificação quando o roteiro abre playlist.txt como página (banco da versão 1).
+    page.on('console', m => { if (m.type() === 'error' && !m.text().includes('character encoding of the document was not declared')) errors.push(m.text()) })
     page.on('dialog', d => { errors.push(`diálogo: ${d.message()}`); void d.accept() })
   }
   const context = await launch('profile')
+  let webAudio = true
 
   // "Em repouso": depois da pausa, o quadro inteiro já foi refeito.
   const ready = async page => {
@@ -66,6 +81,7 @@ try {
   }
   const open = async (target = context) => { const page = await target.newPage(); watch(page); await page.goto(url); await ready(page); return page }
   let page = await open()
+  webAudio = await page.evaluate(() => typeof AudioContext !== 'undefined')
 
   const center = r => [r.x + r.width / 2, r.y + r.height / 2]
   const click = async (r, target = page) => { await target.mouse.click(...center(r)); await ready(target) }
@@ -123,7 +139,7 @@ try {
   await click(Layout.playerPause); await advancing()
   await click(Layout.playerNext); await advancing()
   equal((await playing()).map(a => a.source), ['starry-notes.mp3'], 'próxima faixa')
-  check(await effects() > 0, 'os botões deveriam disparar o clique')
+  check(!webAudio || await effects() > 0, 'os botões deveriam disparar o clique')
 
   // O rodapé alterna e mostra a música: o canvas muda sozinho.
   const footer = () => page.evaluate(() => document.querySelector('canvas').toDataURL())
@@ -185,7 +201,7 @@ try {
   equal([await playing(), await effects()], [[], 0], 'nada toca ao recarregar')
   await click(Layout.newBadge); await press('End')
   await click({ ...Layout.row(3), width: 200 }); await advancing()
-  equal((await playing()).map(a => a.source), ['cópia'], 'toca a cópia guardada')
+  if (playsBlob) equal((await playing()).map(a => a.source), ['cópia'], 'toca a cópia guardada')
   await page.mouse.move(5, 5); await ready(page); await sameAsFullRepaint('faixa guardada tocando')
 
   // Remover: a cópia é apagada junto; música padrão removida não volta.
@@ -245,7 +261,7 @@ try {
   equal((await music(reopened)).tracks.length, 7, 'músicas padrão na primeira abertura com áudio')
 
   equal(errors, [], 'erros no navegador')
-  console.log(`Áudio no Chromium ${context.browser()?.version() ?? 'n/d'}: ok; ${compared} estados com redesenho parcial idêntico à repintura completa.`)
+  console.log(`Áudio no ${engineName} ${context.browser()?.version() ?? 'n/d'}: ok; ${compared} estados com redesenho parcial idêntico à repintura completa${playsBlob ? '' : '; reprodução da música acrescentada não verificada'}${webAudio ? '' : '; SEM Web Audio: efeitos sonoros não verificados'}.`)
 } finally {
   for (const context of contexts) await context.close()
   await server.close()

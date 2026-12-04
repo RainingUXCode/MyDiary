@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createServer } from 'vite'
-import { chromium } from 'playwright'
+import * as playwright from 'playwright'
 import { decodePng, encodePng, pngChunks } from './png.mjs'
 import { buildRegions, inkColorFor, Layout, textRegionFor } from './regions.mjs'
 import { BASE_REGIONS, bandStats, clusters, HIGH, JOIN, outsideStats } from './residual.mjs'
@@ -13,6 +13,9 @@ import { BASE_REGIONS, bandStats, clusters, HIGH, JOIN, outsideStats } from './r
  * sobre os bytes PNG decodificados sem gerenciamento de cor.
  */
 const root = process.cwd()
+// BROWSER=firefox ou webkit mede os outros motores (use VISUAL_OUT: o relatório do repositório é o do Chromium).
+const engineName = process.env.BROWSER ?? 'chromium'
+if (engineName !== 'chromium' && !process.env.VISUAL_OUT) throw new Error('defina VISUAL_OUT para medir fora do Chromium')
 const ids = ['tasks-notes-max', 'observers-notes-max', 'history-notes-max', 'tasks-six', 'observers-one-off', 'notes-partial']
 const sizes = [{ width: 1397, height: 742 }, { width: 1920, height: 1080 }]
 const baseReportDir = path.join(root, 'tests/visual/reports/etapa4')
@@ -149,7 +152,7 @@ const server = await createServer({ configFile: path.join(root, 'vite.config.ts'
 let browser
 try {
   await server.listen()
-  browser = await chromium.launch({ headless: true })
+  browser = await playwright[engineName].launch({ headless: true })
   const context = await browser.newContext({ viewport: sizes[0], deviceScaleFactor: 1 })
   const page = await context.newPage()
   const version = browser.version()
@@ -252,6 +255,7 @@ try {
   // Larguras: regra nova (avanço arredondado em S) e regra anterior (arredondado em S=1) contra a sonda Java.
   const widthRows = await page.evaluate(async (strings) => {
     await document.fonts.ready
+    const layer = (w, h) => typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h })
     const c = document.createElement('canvas').getContext('2d'); c.fontKerning = 'none'
     const adv = (glyph, size) => { c.font = `700 ${size}px "Cloud Soft Bold"`; return c.measureText(glyph).width }
     // Mesmo método de text-painter.ts (inkExtents): glifo em 1000 px, borda pela cobertura do pixel extremo.
@@ -262,7 +266,7 @@ try {
       const w = ox + Math.ceil(m.right) + pad, h = oy + Math.ceil(m.descent) + pad
       let result = { left: 0, right: 0, ascent: 0, descent: 0 }
       if (w > 2 * pad && h > 2 * pad) {
-        const g = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })
+        const g = layer(w, h).getContext('2d', { willReadFrequently: true })
         g.font = '700 1000px "Cloud Soft Bold"'; g.fillStyle = '#000'; g.fillText(glyph, ox, oy)
         const a = g.getImageData(0, 0, w, h).data, cols = new Uint8Array(w), rows = new Uint8Array(h)
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = a[(y * w + x) * 4 + 3]; if (v > cols[x]) cols[x] = v; if (v > rows[y]) rows[y] = v }
@@ -328,7 +332,7 @@ try {
   const decodeCheck = await page.evaluate(async ({ url, rawBase64 }) => {
     const raw = Uint8Array.from(atob(rawBase64), ch => ch.charCodeAt(0))
     const blob = await (await fetch(url)).blob()
-    const read = (source) => { const c = new OffscreenCanvas(source.width, source.height), x = c.getContext('2d'); x.drawImage(source, 0, 0); return x.getImageData(0, 0, source.width, source.height).data }
+    const read = (source) => { const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(source.width, source.height) : Object.assign(document.createElement('canvas'), { width: source.width, height: source.height }), x = c.getContext('2d'); x.drawImage(source, 0, 0); return x.getImageData(0, 0, source.width, source.height).data }
     const img = new Image(); img.src = url; await img.decode()
     const paths = { 'createImageBitmap(none,none)': await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }),
       'createImageBitmap(padrão)': await createImageBitmap(blob), 'HTMLImageElement (usado pelo app)': img }
