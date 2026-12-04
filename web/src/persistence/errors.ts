@@ -2,6 +2,9 @@ export class PersistenceError extends Error {
   constructor(message: string, options?: ErrorOptions) { super(message, options); this.name = 'PersistenceError' }
 }
 
+/** Texto do rodapé quando outra aba gravou antes: tentar de novo nesta não adianta. */
+export const CONFLICT_NOTICE = 'Dados alterados em outra aba. Recarregue a página.'
+
 export class RevisionConflictError extends PersistenceError {
   constructor() { super('dados alterados em outra aba'); this.name = 'RevisionConflictError' }
 }

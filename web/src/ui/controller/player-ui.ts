@@ -43,6 +43,8 @@ export class PlayerUi {
 
   closePanel(): void { this.panelOpen = false }
 
+  saveConflicted(): boolean { return this.music.saveConflicted() }
+
   /** Executa a ação e diz se algo mudou. Adicionar arquivos responde depois, quando o seletor fecha. */
   handle(action: UiAction): boolean | Promise<boolean> {
     if (action.type === 'PLAYER_ADD') return this.addFiles()

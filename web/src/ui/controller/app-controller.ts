@@ -5,7 +5,7 @@ import { AchievementProgress } from '../../domain/achievement-progress'
 import type { MilestoneUnlocked } from '../../domain/events'
 import { BoardFullError } from '../../domain/model'
 import { MAX_TASKS } from '../../domain/task-board'
-import { PersistenceError, RevisionConflictError } from '../../persistence/errors'
+import { CONFLICT_NOTICE, PersistenceError, RevisionConflictError } from '../../persistence/errors'
 import { silentEffects, type SfxEffect, type SoundEffects } from '../../sfx/sfx-service'
 import { ignoringFailure, noEffects, type EffectSink } from '../anim/effect-layer'
 import { NO_PLAYER, type PanelMode, type ScreenModel } from '../screen-model'
@@ -18,8 +18,6 @@ import { assembleScreen, pageCount, TASKS_PER_PAGE } from './screen-assembler'
 /** Tempo que um aviso fica no rodapé. */
 export const NOTICE_MILLIS = 4000
 const HISTORY_ROWS = 6
-/** Tarefas ou bilhetes recusados porque outra aba gravou antes: tentar de novo nesta não adianta. */
-export const CONFLICT_MESSAGE = 'Dados alterados em outra aba. Recarregue a página.'
 export const NEW_VERSION_MESSAGE = 'Nova versão pronta: feche e abra o MyDiary'
 
 export interface ControllerOptions {
@@ -54,6 +52,7 @@ export class AppController {
   private editingNoteId = ''
   private submittingNote = false
   private sfxSaveFailing = false
+  private sfxSaveError: PersistenceError | undefined
   private readonly sfx: SoundEffects
   private player: PlayerUi | undefined
   private readonly effects: EffectSink
@@ -91,9 +90,10 @@ export class AppController {
   model(): ScreenModel {
     const full = this.app.service.tasks().length >= MAX_TASKS
     const placeholder = full ? `Limite de ${MAX_TASKS} tarefas: conclua ou exclua uma` : ''
-    const failing = this.stateSaveFailing || this.settingsSaveFailing || this.sfxSaveFailing || this.notesSaveFailing
+    const conflicted = this.saveConflicted()
+    const failing = conflicted || this.stateSaveFailing || this.settingsSaveFailing || this.sfxSaveFailing || this.notesSaveFailing
     const feedback = this.notice ? { notice: this.notice, warning: this.noticeWarning, fieldHighlight: this.noticeWarning, placeholder }
-      : failing ? { notice: this.saveFailureText(), warning: true, fieldHighlight: false, placeholder }
+      : failing ? { notice: conflicted ? CONFLICT_NOTICE : this.saveFailureText(), warning: true, fieldHighlight: false, placeholder }
         : { notice: '', warning: false, fieldHighlight: false, placeholder }
     this.historyOffset = Math.max(0, Math.min(this.historyOffset, this.app.history.entries().length - HISTORY_ROWS))
     this.taskPage = this.clampPage(this.taskPage)
@@ -225,13 +225,23 @@ export class AppController {
     }, (error: unknown) => {
       if (!(error instanceof PersistenceError)) throw error
       this.sfxSaveFailing = true
-      this.notifyUser('Não foi possível salvar as preferências de efeitos sonoros', true)
+      this.sfxSaveError = error
+      this.notifyUser(error instanceof RevisionConflictError ? CONFLICT_NOTICE : 'Não foi possível salvar as preferências de efeitos sonoros', true)
     })
   }
 
+  /** Alguma gravação que ainda falha foi recusada porque outra aba gravou antes. */
+  private saveConflicted(): boolean {
+    const failures = [
+      this.stateSaveFailing && this.app.lastSaveError(),
+      this.settingsSaveFailing && this.app.lastSettingsSaveError(),
+      this.notesSaveFailing && this.app.notes.lastSaveError(),
+      this.sfxSaveFailing && this.sfxSaveError,
+    ]
+    return failures.some(error => error instanceof RevisionConflictError) || this.player?.saveConflicted() === true
+  }
+
   private saveFailureText(): string {
-    if ((this.stateSaveFailing && this.app.lastSaveError() instanceof RevisionConflictError)
-      || (this.notesSaveFailing && this.app.notes.lastSaveError() instanceof RevisionConflictError)) return CONFLICT_MESSAGE
     if (this.sfxSaveFailing && !this.stateSaveFailing && !this.settingsSaveFailing) {
       return 'Falha ao salvar os efeitos sonoros: a mudança ainda não está no disco'
     }

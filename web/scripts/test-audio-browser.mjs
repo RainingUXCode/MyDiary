@@ -61,6 +61,8 @@ function countPersist() {
   if (original) prototype.persist = function () { window.__persist++; return original.call(this) }
 }
 
+const CONFLICT = 'Dados alterados em outra aba. Recarregue a página.'
+
 try {
   await server.listen()
   const { Layout } = await server.ssrLoadModule('/src/ui/layout.ts')
@@ -233,15 +235,21 @@ try {
   await click(Layout.row(0))
   equal(await playing(), [], 'fechada, o painel volta a ser o das tarefas')
 
-  // Conflito entre abas: a atrasada avisa e não sobrescreve.
-  const other = await open()
+  // Conflito entre abas, nos efeitos e na playlist: a atrasada pede para recarregar, continua pedindo depois
+  // que o aviso passageiro expira e não sobrescreve.
   await click(Layout.newBadge)
-  await click(hit.audioMinusRect(hit.CONTROL_ROW))
-  const saved = await music()
-  await click(Layout.newBadge, other)
-  await click(hit.audioPlusRect(hit.CONTROL_ROW), other); await other.waitForTimeout(400)
-  equal(await notice(other), 'Não foi possível salvar a playlist.', 'conflito no rodapé')
-  equal(await music(), saved, 'a aba atrasada não sobrescreve')
+  for (const [what, row, read] of [['efeitos', hit.SFX_ROW, sfx], ['playlist', hit.CONTROL_ROW, music]]) {
+    const other = await open()
+    await click(hit.audioMinusRect(row))
+    const saved = await read()
+    await click(Layout.newBadge, other)
+    await click(hit.audioPlusRect(row), other); await other.waitForTimeout(400)
+    equal(await notice(other), CONFLICT, `conflito de ${what} no rodapé`)
+    await other.waitForTimeout(4500)
+    equal(await notice(other), CONFLICT, `conflito de ${what} continua no rodapé`)
+    equal(await read(), saved, `a aba atrasada não sobrescreve (${what})`)
+    await other.close()
+  }
 
   // Persistência: semear a playlist na abertura não pede; a primeira mudança de volume pede, uma vez.
   const quiet = await launch('profile-persist')

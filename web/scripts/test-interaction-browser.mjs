@@ -224,6 +224,15 @@ try {
   const behindFirst = await refused(page, 2, 'primeira aba atrasada')
   await behindFirst.task(); await behindFirst.note()
 
+  // O mesmo nas preferências dos observadores, em duas abas recém-abertas.
+  const ahead = await open(), behind = await open()
+  for (const target of [ahead, behind]) { await target.keyboard.press('Escape'); await click(Layout.navAlerts, target) }
+  await click(toggleRect(Layout.card(2)), ahead); await ahead.waitForTimeout(400)
+  const preferences = await stored('settings')
+  await click(toggleRect(Layout.card(1)), behind); await behind.waitForTimeout(400)
+  equal(await notice(behind), CONFLICT, 'preferências recusadas')
+  equal(await stored('settings'), preferences, 'preferências preservadas')
+
   equal(errors, [], 'erros no navegador')
   console.log(`Interação no ${engineName} ${context.browser()?.version() ?? 'n/d'}: ok; ${compared} estados com redesenho parcial idêntico à repintura completa.`)
 } finally {

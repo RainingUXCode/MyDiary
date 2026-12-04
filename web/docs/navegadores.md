@@ -20,6 +20,7 @@ node tests/visual/text-browsers.mjs chromium=tests/visual/reports/etapa4 firefox
 | --- | --- | --- | --- |
 | Persistência: gravar, recarregar, importar (recusa sem confirmação, inválido, abortado), estado corrompido | ok | ok | ok |
 | Duas abas, tarefas e bilhetes, nos dois sentidos, com o aviso no rodapé | ok | ok | ok |
+| Aviso de conflito em preferências, efeitos e playlist | ok | ok | ok |
 | Armazenamento persistente pedido só depois da primeira gravação | ok | ok | ok |
 | Interação (13 estados parcial = inteiro) | ok | ok (depois da correção 1) | ok (depois da correção 2) |
 | Nada soa antes de um gesto; volumes de música e efeitos separados | ok | ok | volumes guardados; efeitos não verificáveis |
@@ -50,9 +51,6 @@ Nenhuma conhecida depois das correções.
 
 ### Importante
 
-- Todos os motores: conflito entre abas em preferências dos observadores, efeitos sonoros e playlist continua com o
-  texto genérico de falha ao salvar; o aviso “Dados alterados em outra aba. Recarregue a página.” vale para tarefas e
-  bilhetes.
 - Todos os motores: backup e importação existem só no núcleo (`BackupService`); não há tela para usá-los.
 - Safari real (macOS e iOS) não testado: efeitos sonoros, tocar música acrescentada, música offline, a regra de primeiro
   gesto e o ✔.

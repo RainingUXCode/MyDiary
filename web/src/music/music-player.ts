@@ -1,3 +1,4 @@
+import { CONFLICT_NOTICE, RevisionConflictError } from '../persistence/errors'
 import { PlayerEngine, type AudioBackend, type PlayerSnapshot, type StoredPlayer } from './player-engine'
 import { isSupported, trackKey } from './playlist'
 
@@ -104,6 +105,7 @@ export class MusicPlayer {
   }
 
   saveFailed(): boolean { return this.saveWarning !== '' }
+  saveConflicted(): boolean { return this.saveWarning === CONFLICT_NOTICE }
   flush(): Promise<void> { return this.writes }
 
   /** Fecha o áudio e grava uma última vez. Seguro para chamar mais de uma vez. */
@@ -140,8 +142,8 @@ export class MusicPlayer {
         this.pendingDeletes.delete(path)
         await this.files.delete(path).catch(error => console.warn('cópia não apagada', error))
       }
-    } catch {
-      this.saveWarning = SAVE_WARNING
+    } catch (error) {
+      this.saveWarning = error instanceof RevisionConflictError ? CONFLICT_NOTICE : SAVE_WARNING
       if (this.lastQueued === key) this.lastQueued = undefined // tenta de novo na próxima mudança
     }
     if (this.saveWarning !== before) this.notify()
