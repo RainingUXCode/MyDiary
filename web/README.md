@@ -1,4 +1,8 @@
-# React + TypeScript + Vite
+# My Sweet Diary
+
+Versão web do caderno. As diferenças em relação ao app Java estão em [docs/desvios-java.md](docs/desvios-java.md).
+
+## Base: React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

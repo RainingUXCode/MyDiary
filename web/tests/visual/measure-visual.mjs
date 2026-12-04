@@ -23,7 +23,9 @@ const baseReportDir = path.join(root, 'tests/visual/reports/etapa4')
 const reportDir = process.env.VISUAL_OUT ? path.resolve(process.env.VISUAL_OUT) : baseReportDir
 // "Antes" desta rodada: capturas do commit df78f5e, guardadas em pre-path2d/.
 const beforeDir = path.resolve(baseReportDir, process.env.VISUAL_BEFORE ?? 'pre-path2d')
-const referenceDir = path.join(root, 'tests/references/java/stage4')
+// VISUAL_REFS e VISUAL_SIDECARS: comparar com outra renderização Java (por exemplo, a dos textos trocados na web).
+const referenceDir = path.resolve(root, process.env.VISUAL_REFS ?? 'tests/references/java/stage4')
+const sidecarDir = path.resolve(root, process.env.VISUAL_SIDECARS ?? 'tests/fixtures/java/screens')
 const assetsDir = path.join(root, 'public/assets')
 const probe = JSON.parse(await readFile(path.join(root, 'tests/fixtures/java/text-metrics.json'), 'utf8'))
 const assetPaths = Object.fromEntries([...(await readFile(path.join(root, 'src/ui/assets.ts'), 'utf8')).matchAll(/(\w+): '([^']+\.png)'/g)].map(m => [m[1], m[2]]))
@@ -165,7 +167,7 @@ try {
 
   for (const id of ids) {
     const model = JSON.parse(await readFile(path.join(root, `tests/fixtures/java/screens/${id}.json`), 'utf8'))
-    const sidecar = JSON.parse(await readFile(path.join(root, `tests/fixtures/java/screens/${id}.texts.json`), 'utf8'))
+    const sidecar = JSON.parse(await readFile(path.join(sidecarDir, `${id}.texts.json`), 'utf8'))
     for (const size of sizes) {
       await page.setViewportSize(size)
       await page.goto(`http://127.0.0.1:4188/?state=${id}`)

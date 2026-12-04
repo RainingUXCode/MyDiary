@@ -56,7 +56,7 @@ function Notebook() {
 
   const field = { type: 'text', className: 'canvas-field', autoComplete: 'off', spellCheck: false, tabIndex: -1 } as const
   return <main ref={root} className="canvas-viewport">
-    <canvas ref={canvas} tabIndex={0} aria-label="MyDiary" />
+    <canvas ref={canvas} tabIndex={0} aria-label="My Sweet Diary" />
     <canvas ref={overlay} className="canvas-overlay" aria-hidden="true" />
     <input ref={taskField} {...field} aria-label="Nova tarefa" data-field="task" />
     <input ref={noteField} {...field} aria-label="Texto do bilhete" data-field="note" />
@@ -109,7 +109,7 @@ function VisualState({ id }: { id: string }) {
   }, [paint])
 
   return <main className="canvas-viewport" data-render-state={model?.mode} data-visual-state={model ? id : ''}>
-    <canvas ref={canvas} aria-label={`MyDiary ${model?.mode ?? ''}`} />
+    <canvas ref={canvas} aria-label={`My Sweet Diary ${model?.mode ?? ''}`} />
     {error && <output className="render-error">{error}</output>}
   </main>
 }

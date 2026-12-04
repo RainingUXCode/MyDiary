@@ -14,8 +14,8 @@ Os 502 caracteres do cmap coincidem comando a comando com `GlyphVector.getOutlin
 
 ### Fidelidade
 
-Média das 332 regiões com texto (doze quadros): 16× **1.315**, Path2D **1.724**;
-106 regiões pioram mais de 0,5 nível e 16 melhoram.
+Média das 332 regiões com texto (doze quadros): 16× **1.340**, Path2D **5.046**;
+126 regiões pioram mais de 0,5 nível e 16 melhoram.
 
 | Tamanho | Rótulo (tasks-notes-max) | Erro 16× | Erro Path2D |
 |---|---|---:|---:|
@@ -90,37 +90,44 @@ Medido em headless; o comportamento do compositor numa janela real não foi veri
 |---|---|---:|---:|---:|---:|---:|
 | 2 | Botão “+” dos bilhetes | 1397x742 | 1 | 89.81 | 2.76 | MainScene.littleNotes/noteAddRect: elipse 28, #F16A9D, borda #A92462 1,6, cruz branca ±6, traço 3 |
 | 2 | Botão “+” dos bilhetes | 1920x1080 | 1 | 91.56 | 1.47 | MainScene.littleNotes/noteAddRect: elipse 28, #F16A9D, borda #A92462 1,6, cruz branca ±6, traço 3 |
-| 2 | Painel central (cantos) | 1397x742 | 6 | 2.21 | 0.83 | ProceduralArt.panel: RoundRectangle2D de arco 30 (raio 15), traço 2,6 |
-| 2 | Painel central (cantos) | 1920x1080 | 6 | 2.17 | 0.76 | ProceduralArt.panel: RoundRectangle2D de arco 30 (raio 15), traço 2,6 |
+| 2 | Painel central (cantos) | 1397x742 | 6 | 2.22 | 1.13 | ProceduralArt.panel: RoundRectangle2D de arco 30 (raio 15), traço 2,6 |
+| 2 | Painel central (cantos) | 1920x1080 | 6 | 2.17 | 1.09 | ProceduralArt.panel: RoundRectangle2D de arco 30 (raio 15), traço 2,6 |
 | 2 | Painel Resumo (cantos) | 1397x742 | 6 | 2.37 | 0.73 | idem |
 | 2 | Painel Resumo (cantos) | 1920x1080 | 6 | 2.43 | 0.89 | idem |
 
-Regiões com texto: média 1.315 → 1.724; sem texto: 3.532 → 2.953.
+Regiões com texto: média 1.340 → 5.046; sem texto: 3.525 → 3.189.
 
 ## Resíduo fora das regiões catalogadas
 
 | Estado/tamanho | Área fora das regiões | Erro médio/canal antes → depois | Parcela do erro do quadro | Pixels >16 | Pixels >48 | Máx. | Agrupamentos |
 |---|---|---:|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | 32.64% | 0.197 → 0.105 | 2.84% | 1220 | 0 | 27 | 0 |
-| tasks-notes-max 1920x1080 | 36.52% | 1.184 → 1.081 | 26.80% | 1256 | 0 | 44 | 0 |
-| observers-notes-max 1397x742 | 32.83% | 0.200 → 0.105 | 3.05% | 1220 | 0 | 27 | 0 |
-| observers-notes-max 1920x1080 | 36.70% | 1.184 → 1.079 | 27.59% | 1256 | 0 | 44 | 0 |
-| history-notes-max 1397x742 | 32.88% | 0.200 → 0.104 | 2.93% | 1220 | 0 | 27 | 0 |
-| history-notes-max 1920x1080 | 36.75% | 1.184 → 1.078 | 27.93% | 1256 | 0 | 44 | 0 |
-| tasks-six 1397x742 | 32.64% | 0.197 → 0.105 | 2.83% | 1220 | 0 | 27 | 0 |
-| tasks-six 1920x1080 | 36.52% | 1.184 → 1.081 | 27.43% | 1256 | 0 | 44 | 0 |
-| observers-one-off 1397x742 | 32.83% | 0.200 → 0.105 | 3.05% | 1220 | 0 | 27 | 0 |
-| observers-one-off 1920x1080 | 36.70% | 1.184 → 1.079 | 28.01% | 1256 | 0 | 44 | 0 |
-| notes-partial 1397x742 | 32.64% | 0.197 → 0.105 | 2.87% | 1220 | 0 | 27 | 0 |
-| notes-partial 1920x1080 | 36.52% | 1.184 → 1.081 | 27.30% | 1256 | 0 | 44 | 0 |
+| tasks-notes-max 1397x742 | 32.64% | 0.197 → 0.105 | 2.02% | 1220 | 0 | 27 | 0 |
+| tasks-notes-max 1920x1080 | 36.52% | 1.184 → 1.081 | 20.25% | 1256 | 0 | 44 | 0 |
+| observers-notes-max 1397x742 | 32.88% | 0.206 → 0.186 | 2.90% | 1483 | 208 | 239 | 2 |
+| observers-notes-max 1920x1080 | 36.75% | 1.186 → 1.144 | 17.53% | 1738 | 355 | 236 | 2 |
+| history-notes-max 1397x742 | 32.88% | 0.200 → 0.104 | 2.06% | 1220 | 0 | 27 | 0 |
+| history-notes-max 1920x1080 | 36.75% | 1.184 → 1.078 | 20.91% | 1256 | 0 | 44 | 0 |
+| tasks-six 1397x742 | 32.64% | 0.197 → 0.105 | 2.01% | 1220 | 0 | 27 | 0 |
+| tasks-six 1920x1080 | 36.52% | 1.184 → 1.081 | 20.61% | 1256 | 0 | 44 | 0 |
+| observers-one-off 1397x742 | 32.88% | 0.206 → 0.186 | 2.90% | 1483 | 208 | 239 | 2 |
+| observers-one-off 1920x1080 | 36.75% | 1.186 → 1.144 | 17.68% | 1738 | 355 | 236 | 2 |
+| notes-partial 1397x742 | 32.64% | 0.197 → 0.105 | 2.03% | 1220 | 0 | 27 | 0 |
+| notes-partial 1920x1080 | 36.52% | 1.184 → 1.081 | 20.53% | 1256 | 0 | 44 | 0 |
 
 Agrupamentos: pixels com |Δ| > 48 (a faixa “>48” já relatada), ligados a até 2 px. Recortes 3× (Java | Web | diff) dos maiores:
 
-- [residual-base-01-3x.png](residual-base-01-3x.png) — tasks-notes-max 1397x742 · input-field-sprite, 1 px
-- [residual-base-02-3x.png](residual-base-02-3x.png) — tasks-notes-max 1397x742 · logo-sprite, 1 px
-- [residual-base-03-3x.png](residual-base-03-3x.png) — tasks-notes-max 1397x742 · footer-pill, 1 px
-- [residual-base-04-3x.png](residual-base-04-3x.png) — tasks-notes-max 1920x1080 · summary-panel, 1 px
-- [residual-base-05-3x.png](residual-base-05-3x.png) — tasks-notes-max 1920x1080 · summary-panel, 1 px
+- [residual-fora-01-3x.png](residual-fora-01-3x.png) — observers-notes-max 1920x1080, 270 px
+- [residual-fora-02-3x.png](residual-fora-02-3x.png) — observers-notes-max 1397x742, 166 px
+- [residual-fora-03-3x.png](residual-fora-03-3x.png) — observers-notes-max 1920x1080, 85 px
+- [residual-fora-04-3x.png](residual-fora-04-3x.png) — observers-notes-max 1397x742, 42 px
+- [residual-base-01-3x.png](residual-base-01-3x.png) — observers-notes-max 1920x1080 · main-panel, 1250 px
+- [residual-base-02-3x.png](residual-base-02-3x.png) — observers-notes-max 1397x742 · main-panel, 631 px
+- [residual-base-03-3x.png](residual-base-03-3x.png) — observers-notes-max 1920x1080 · main-panel, 225 px
+- [residual-base-04-3x.png](residual-base-04-3x.png) — observers-notes-max 1397x742 · main-panel, 98 px
+- [residual-base-05-3x.png](residual-base-05-3x.png) — observers-notes-max 1920x1080 · main-panel, 55 px
+- [residual-base-06-3x.png](residual-base-06-3x.png) — observers-notes-max 1397x742 · main-panel, 16 px
+- [residual-base-07-3x.png](residual-base-07-3x.png) — tasks-notes-max 1397x742 · input-field-sprite, 1 px
+- [residual-base-08-3x.png](residual-base-08-3x.png) — tasks-notes-max 1397x742 · footer-pill, 1 px
 
 ### Divergências registradas na rodada 5 (as três foram corrigidas na Etapa 5)
 
@@ -142,16 +149,20 @@ Fora das regiões:
 |---|---|---:|---:|---:|---:|
 
 </details>
-<details><summary>observers-notes-max 1397x742: 0 agrupamentos</summary>
+<details><summary>observers-notes-max 1397x742: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 545,180 | 23×10 | 166 | 119.1 | 239 | — |
+| 346,181 | 6×9 | 42 | 144.5 | 234 | — |
 
 </details>
-<details><summary>observers-notes-max 1920x1080: 0 agrupamentos</summary>
+<details><summary>observers-notes-max 1920x1080: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 748,278 | 32×13 | 270 | 124.4 | 233 | — |
+| 475,279 | 10×12 | 85 | 141.0 | 236 | — |
 
 </details>
 <details><summary>history-notes-max 1397x742: 0 agrupamentos</summary>
@@ -178,16 +189,20 @@ Fora das regiões:
 |---|---|---:|---:|---:|---:|
 
 </details>
-<details><summary>observers-one-off 1397x742: 0 agrupamentos</summary>
+<details><summary>observers-one-off 1397x742: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 545,180 | 23×10 | 166 | 119.1 | 239 | — |
+| 346,181 | 6×9 | 42 | 144.5 | 234 | — |
 
 </details>
-<details><summary>observers-one-off 1920x1080: 0 agrupamentos</summary>
+<details><summary>observers-one-off 1920x1080: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 748,278 | 32×13 | 270 | 124.4 | 233 | — |
+| 475,279 | 10×12 | 85 | 141.0 | 236 | — |
 
 </details>
 <details><summary>notes-partial 1397x742: 0 agrupamentos</summary>
@@ -205,12 +220,11 @@ Fora das regiões:
 
 Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um elemento sem região própria se esconde:
 
-<details><summary>tasks-notes-max 1397x742: 3 agrupamentos</summary>
+<details><summary>tasks-notes-max 1397x742: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
 | 1025,122 | 1×1 | 1 | 50.0 | 50 | input-field-sprite |
-| 148,214 | 1×1 | 1 | 49.0 | 49 | logo-sprite |
 | 1035,677 | 1×1 | 1 | 49.0 | 49 | footer-pill |
 
 </details>
@@ -222,29 +236,33 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 | 1203,859 | 1×1 | 1 | 50.0 | 50 | summary-panel |
 
 </details>
-<details><summary>observers-notes-max 1397x742: 3 agrupamentos</summary>
+<details><summary>observers-notes-max 1397x742: 5 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 545,190 | 24×37 | 631 | 125.4 | 252 | main-panel |
+| 344,208 | 8×19 | 98 | 152.5 | 251 | main-panel |
+| 348,190 | 4×7 | 16 | 159.2 | 246 | main-panel |
 | 1025,122 | 1×1 | 1 | 50.0 | 50 | input-field-sprite |
-| 148,214 | 1×1 | 1 | 49.0 | 49 | logo-sprite |
 | 1035,677 | 1×1 | 1 | 49.0 | 49 | footer-pill |
 
 </details>
-<details><summary>observers-notes-max 1920x1080: 2 agrupamentos</summary>
+<details><summary>observers-notes-max 1920x1080: 5 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 748,291 | 33×52 | 1250 | 125.4 | 250 | main-panel |
+| 473,315 | 12×28 | 225 | 150.0 | 251 | main-panel |
+| 478,291 | 7×13 | 55 | 159.2 | 251 | main-panel |
 | 1209,316 | 1×1 | 1 | 49.0 | 49 | summary-panel |
 | 1203,859 | 1×1 | 1 | 50.0 | 50 | summary-panel |
 
 </details>
-<details><summary>history-notes-max 1397x742: 3 agrupamentos</summary>
+<details><summary>history-notes-max 1397x742: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
 | 1025,122 | 1×1 | 1 | 50.0 | 50 | input-field-sprite |
-| 148,214 | 1×1 | 1 | 49.0 | 49 | logo-sprite |
 | 1035,677 | 1×1 | 1 | 49.0 | 49 | footer-pill |
 
 </details>
@@ -256,12 +274,11 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 | 1203,859 | 1×1 | 1 | 50.0 | 50 | summary-panel |
 
 </details>
-<details><summary>tasks-six 1397x742: 3 agrupamentos</summary>
+<details><summary>tasks-six 1397x742: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
 | 1025,122 | 1×1 | 1 | 50.0 | 50 | input-field-sprite |
-| 148,214 | 1×1 | 1 | 49.0 | 49 | logo-sprite |
 | 1035,677 | 1×1 | 1 | 49.0 | 49 | footer-pill |
 
 </details>
@@ -273,29 +290,33 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 | 1203,859 | 1×1 | 1 | 50.0 | 50 | summary-panel |
 
 </details>
-<details><summary>observers-one-off 1397x742: 3 agrupamentos</summary>
+<details><summary>observers-one-off 1397x742: 5 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 545,190 | 24×37 | 631 | 125.4 | 252 | main-panel |
+| 344,208 | 8×19 | 98 | 152.5 | 251 | main-panel |
+| 348,190 | 4×7 | 16 | 159.2 | 246 | main-panel |
 | 1025,122 | 1×1 | 1 | 50.0 | 50 | input-field-sprite |
-| 148,214 | 1×1 | 1 | 49.0 | 49 | logo-sprite |
 | 1035,677 | 1×1 | 1 | 49.0 | 49 | footer-pill |
 
 </details>
-<details><summary>observers-one-off 1920x1080: 2 agrupamentos</summary>
+<details><summary>observers-one-off 1920x1080: 5 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
+| 748,291 | 33×52 | 1250 | 125.4 | 250 | main-panel |
+| 473,315 | 12×28 | 225 | 150.0 | 251 | main-panel |
+| 478,291 | 7×13 | 55 | 159.2 | 251 | main-panel |
 | 1209,316 | 1×1 | 1 | 49.0 | 49 | summary-panel |
 | 1203,859 | 1×1 | 1 | 50.0 | 50 | summary-panel |
 
 </details>
-<details><summary>notes-partial 1397x742: 3 agrupamentos</summary>
+<details><summary>notes-partial 1397x742: 2 agrupamentos</summary>
 
 | x,y | w×h | Pixels >${res.high} | Δ médio | Δ máx. | Base |
 |---|---|---:|---:|---:|---:|
 | 1025,122 | 1×1 | 1 | 50.0 | 50 | input-field-sprite |
-| 148,214 | 1×1 | 1 | 49.0 | 49 | logo-sprite |
 | 1035,677 | 1×1 | 1 | 49.0 | 49 | footer-pill |
 
 </details>
@@ -308,7 +329,7 @@ Dentro das regiões de fundo (painéis, pílulas, área dos bilhetes), onde um e
 
 </details>
 
-Regiões sem texto que pioraram mais de 0,3 nível: nenhuma.
+Regiões sem texto que pioraram mais de 0,3 nível: observers-notes-max 1397x742 main-ribbon-sprite, observers-notes-max 1920x1080 main-ribbon-sprite, observers-one-off 1397x742 main-ribbon-sprite, observers-one-off 1920x1080 main-ribbon-sprite.
 
 ## Compostos em tamanho real (Java | Web | diff)
 
@@ -355,18 +376,18 @@ Textos que ainda passam de 1 px em alguma borda:
 
 | Estado/tamanho | Erro médio/canal | Pixels iguais | Pixels com Δ = 1 | Pixels com Δ ≥ 2 | Erro médio se Δ = 1 fosse 0 | Parcela do erro vinda de Δ = 1 |
 |---|---|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | 1.208 | 66.65% | 21.59% | 11.75% | 0.992 | 17.88% |
-| tasks-notes-max 1920x1080 | 1.473 | 41.42% | 42.94% | 15.64% | 1.043 | 29.16% |
-| observers-notes-max 1397x742 | 1.127 | 67.92% | 21.68% | 10.40% | 0.910 | 19.24% |
-| observers-notes-max 1920x1080 | 1.435 | 42.30% | 42.59% | 15.11% | 1.009 | 29.68% |
-| history-notes-max 1397x742 | 1.173 | 68.09% | 21.44% | 10.47% | 0.958 | 18.28% |
-| history-notes-max 1920x1080 | 1.419 | 42.76% | 42.69% | 14.55% | 0.992 | 30.09% |
-| tasks-six 1397x742 | 1.214 | 67.65% | 20.42% | 11.93% | 1.009 | 16.83% |
-| tasks-six 1920x1080 | 1.439 | 43.10% | 40.87% | 16.04% | 1.030 | 28.40% |
-| observers-one-off 1397x742 | 1.128 | 67.98% | 21.60% | 10.42% | 0.912 | 19.16% |
-| observers-one-off 1920x1080 | 1.414 | 42.35% | 42.53% | 15.11% | 0.988 | 30.08% |
-| notes-partial 1397x742 | 1.199 | 66.31% | 22.16% | 11.53% | 0.977 | 18.49% |
-| notes-partial 1920x1080 | 1.446 | 41.03% | 43.52% | 15.45% | 1.011 | 30.10% |
+| tasks-notes-max 1397x742 | 1.703 | 66.40% | 21.53% | 12.07% | 1.488 | 12.64% |
+| tasks-notes-max 1920x1080 | 1.950 | 41.16% | 42.90% | 15.94% | 1.521 | 22.00% |
+| observers-notes-max 1397x742 | 2.115 | 67.38% | 21.55% | 11.07% | 1.900 | 10.19% |
+| observers-notes-max 1920x1080 | 2.398 | 41.71% | 42.42% | 15.87% | 1.974 | 17.69% |
+| history-notes-max 1397x742 | 1.668 | 67.84% | 21.37% | 10.79% | 1.454 | 12.81% |
+| history-notes-max 1920x1080 | 1.895 | 42.50% | 42.65% | 14.85% | 1.469 | 22.50% |
+| tasks-six 1397x742 | 1.709 | 67.40% | 20.35% | 12.25% | 1.505 | 11.91% |
+| tasks-six 1920x1080 | 1.916 | 42.84% | 40.82% | 16.34% | 1.507 | 21.31% |
+| observers-one-off 1397x742 | 2.116 | 67.44% | 21.46% | 11.10% | 1.901 | 10.14% |
+| observers-one-off 1920x1080 | 2.377 | 41.76% | 42.36% | 15.87% | 1.953 | 17.82% |
+| notes-partial 1397x742 | 1.694 | 66.06% | 22.10% | 11.84% | 1.473 | 13.04% |
+| notes-partial 1920x1080 | 1.922 | 40.77% | 43.47% | 15.76% | 1.488 | 22.61% |
 
 Moldura (`frame-top-strip`, tasks-six 1397×742):
 
@@ -380,57 +401,57 @@ Moldura (`frame-top-strip`, tasks-six 1397×742):
 
 | # | Estado/tamanho | Região | Tipo | Erro médio/canal (antes → depois) | p95 | Máx. | Pixels >16 | Pixels >48 | Diferença estrita |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | tasks-notes-max 1397x742 | player-pause | sem texto | 7.676 → 7.676 | 34 | 67 | 18.20% | 1.49% | 87.27% |
-| 2 | observers-notes-max 1397x742 | player-pause | sem texto | 7.676 → 7.676 | 34 | 67 | 18.20% | 1.49% | 87.27% |
-| 3 | history-notes-max 1397x742 | player-pause | sem texto | 7.676 → 7.676 | 34 | 67 | 18.20% | 1.49% | 87.27% |
-| 4 | tasks-six 1397x742 | player-pause | sem texto | 7.676 → 7.676 | 34 | 67 | 18.20% | 1.49% | 87.27% |
-| 5 | observers-one-off 1397x742 | player-pause | sem texto | 7.676 → 7.676 | 34 | 67 | 18.20% | 1.49% | 87.27% |
-| 6 | notes-partial 1397x742 | player-pause | sem texto | 7.676 → 7.676 | 34 | 67 | 18.20% | 1.49% | 87.27% |
-| 7 | tasks-notes-max 1397x742 | player-previous | sem texto | 7.524 → 7.524 | 33 | 66 | 17.49% | 1.19% | 88.40% |
-| 8 | observers-notes-max 1397x742 | player-previous | sem texto | 7.524 → 7.524 | 33 | 66 | 17.49% | 1.19% | 88.40% |
-| 9 | history-notes-max 1397x742 | player-previous | sem texto | 7.524 → 7.524 | 33 | 66 | 17.49% | 1.19% | 88.40% |
-| 10 | tasks-six 1397x742 | player-previous | sem texto | 7.524 → 7.524 | 33 | 66 | 17.49% | 1.19% | 88.40% |
-| 11 | observers-one-off 1397x742 | player-previous | sem texto | 7.524 → 7.524 | 33 | 66 | 17.49% | 1.19% | 88.40% |
-| 12 | notes-partial 1397x742 | player-previous | sem texto | 7.524 → 7.524 | 33 | 66 | 17.49% | 1.19% | 88.40% |
-| 13 | history-notes-max 1397x742 | history-1-pill | sem texto | 7.284 → 7.284 | 20 | 25 | 24.48% | 0.00% | 58.89% |
-| 14 | tasks-notes-max 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 15 | observers-notes-max 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 16 | history-notes-max 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 17 | tasks-six 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 18 | observers-one-off 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 19 | notes-partial 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 20 | history-notes-max 1397x742 | history-4-pill | sem texto | 6.267 → 6.267 | 20 | 20 | 28.49% | 0.00% | 56.10% |
-| 21 | tasks-notes-max 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
-| 22 | observers-notes-max 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
-| 23 | history-notes-max 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
-| 24 | tasks-six 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
-| 25 | observers-one-off 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
+| 1 | tasks-notes-max 1397x742 | logo-line-observer | com texto | 2.029 → 52.574 | 213 | 213 | 43.60% | 36.43% | 84.47% |
+| 2 | observers-notes-max 1397x742 | logo-line-observer | com texto | 2.029 → 52.574 | 213 | 213 | 43.60% | 36.43% | 84.47% |
+| 3 | history-notes-max 1397x742 | logo-line-observer | com texto | 2.029 → 52.574 | 213 | 213 | 43.60% | 36.43% | 84.47% |
+| 4 | tasks-six 1397x742 | logo-line-observer | com texto | 2.029 → 52.574 | 213 | 213 | 43.60% | 36.43% | 84.47% |
+| 5 | observers-one-off 1397x742 | logo-line-observer | com texto | 2.029 → 52.574 | 213 | 213 | 43.60% | 36.43% | 84.47% |
+| 6 | notes-partial 1397x742 | logo-line-observer | com texto | 2.029 → 52.574 | 213 | 213 | 43.60% | 36.43% | 84.47% |
+| 7 | tasks-notes-max 1920x1080 | logo-line-observer | com texto | 1.006 → 51.218 | 213 | 213 | 39.57% | 34.89% | 73.90% |
+| 8 | observers-notes-max 1920x1080 | logo-line-observer | com texto | 1.006 → 51.218 | 213 | 213 | 39.57% | 34.89% | 73.90% |
+| 9 | history-notes-max 1920x1080 | logo-line-observer | com texto | 1.006 → 51.218 | 213 | 213 | 39.57% | 34.89% | 73.90% |
+| 10 | tasks-six 1920x1080 | logo-line-observer | com texto | 1.006 → 51.218 | 213 | 213 | 39.57% | 34.89% | 73.90% |
+| 11 | observers-one-off 1920x1080 | logo-line-observer | com texto | 1.006 → 51.218 | 213 | 213 | 39.57% | 34.89% | 73.90% |
+| 12 | notes-partial 1920x1080 | logo-line-observer | com texto | 1.006 → 51.218 | 213 | 213 | 39.57% | 34.89% | 73.90% |
+| 13 | observers-notes-max 1920x1080 | main-ribbon-title | com texto | 1.287 → 42.953 | 202 | 203 | 39.28% | 31.90% | 85.85% |
+| 14 | observers-one-off 1920x1080 | main-ribbon-title | com texto | 1.287 → 42.953 | 202 | 203 | 39.28% | 31.90% | 85.85% |
+| 15 | observers-notes-max 1397x742 | main-ribbon-title | com texto | 2.124 → 42.410 | 202 | 203 | 41.19% | 31.20% | 87.45% |
+| 16 | observers-one-off 1397x742 | main-ribbon-title | com texto | 2.124 → 42.410 | 202 | 203 | 41.19% | 31.20% | 87.45% |
+| 17 | observers-notes-max 1397x742 | main-ribbon-sprite | sem texto | 3.814 → 36.093 | 129 | 252 | 42.92% | 28.48% | 86.64% |
+| 18 | observers-one-off 1397x742 | main-ribbon-sprite | sem texto | 3.814 → 36.093 | 129 | 252 | 42.92% | 28.48% | 86.64% |
+| 19 | observers-notes-max 1920x1080 | main-ribbon-sprite | sem texto | 1.664 → 35.945 | 142 | 250 | 37.32% | 28.43% | 93.32% |
+| 20 | observers-one-off 1920x1080 | main-ribbon-sprite | sem texto | 1.664 → 35.945 | 142 | 250 | 37.32% | 28.43% | 93.32% |
+| 21 | tasks-notes-max 1397x742 | logo-line-notes | com texto | 2.986 → 30.840 | 201 | 213 | 29.20% | 20.30% | 73.77% |
+| 22 | observers-notes-max 1397x742 | logo-line-notes | com texto | 2.986 → 30.840 | 201 | 213 | 29.20% | 20.30% | 73.77% |
+| 23 | history-notes-max 1397x742 | logo-line-notes | com texto | 2.986 → 30.840 | 201 | 213 | 29.20% | 20.30% | 73.77% |
+| 24 | tasks-six 1397x742 | logo-line-notes | com texto | 2.986 → 30.840 | 201 | 213 | 29.20% | 20.30% | 73.77% |
+| 25 | observers-one-off 1397x742 | logo-line-notes | com texto | 2.986 → 30.840 | 201 | 213 | 29.20% | 20.30% | 73.77% |
 
 ## Distribuições (regiões sem sobreposição)
 
 | Tamanho | Tipo | Regiões | Mín. antes → depois | Mediana | p95 | Máx. |
 |---|---|---:|---:|---:|---:|---:|
-| 1397x742 | sem texto | 283 | 0.012 → 0.012 | 3.388 → 3.205 | 7.159 → 7.159 | 89.810 → 7.676 |
-| 1397x742 | com texto | 166 | 0.333 → 0.712 | 1.264 → 1.769 | 3.350 → 3.544 | 4.995 → 5.743 |
-| 1920x1080 | sem texto | 283 | 0.083 → 0.083 | 2.822 → 2.393 | 5.297 → 5.248 | 91.556 → 5.746 |
-| 1920x1080 | com texto | 166 | 0.274 → 0.485 | 0.915 → 1.368 | 2.305 → 2.636 | 3.093 → 3.634 |
+| 1397x742 | sem texto | 283 | 0.012 → 0.012 | 3.388 → 3.113 | 7.159 → 7.284 | 89.810 → 36.093 |
+| 1397x742 | com texto | 166 | 0.333 → 0.712 | 1.264 → 1.769 | 3.350 → 30.840 | 4.995 → 52.574 |
+| 1920x1080 | sem texto | 283 | 0.083 → 0.083 | 2.822 → 2.401 | 5.297 → 5.248 | 91.556 → 35.945 |
+| 1920x1080 | com texto | 166 | 0.274 → 0.485 | 0.968 → 1.406 | 2.305 → 29.983 | 3.093 → 51.218 |
 
 ## Total por quadro
 
 | Estado/tamanho | Erro médio/canal antes | depois | p95 antes | depois | Pixels >16 antes | depois | Pixels >48 antes | depois | Diferença estrita antes | depois |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | 1.531 | 1.208 | 7 | 7 | 1.78% | 1.63% | 0.27% | 0.02% | 33.86% | 33.35% |
-| tasks-notes-max 1920x1080 | 1.718 | 1.473 | 7 | 7 | 1.14% | 1.08% | 0.19% | 0.02% | 58.93% | 58.58% |
-| observers-notes-max 1397x742 | 1.371 | 1.127 | 6 | 6 | 1.63% | 1.61% | 0.20% | 0.01% | 32.58% | 32.08% |
-| observers-notes-max 1920x1080 | 1.684 | 1.435 | 7 | 7 | 1.09% | 1.03% | 0.19% | 0.02% | 58.05% | 57.70% |
-| history-notes-max 1397x742 | 1.401 | 1.173 | 7 | 7 | 1.68% | 1.72% | 0.20% | 0.01% | 32.40% | 31.91% |
-| history-notes-max 1920x1080 | 1.660 | 1.419 | 7 | 7 | 1.13% | 1.11% | 0.19% | 0.02% | 57.60% | 57.24% |
-| tasks-six 1397x742 | 1.452 | 1.214 | 7 | 7 | 1.64% | 1.62% | 0.20% | 0.02% | 32.84% | 32.35% |
-| tasks-six 1920x1080 | 1.683 | 1.439 | 7 | 7 | 1.06% | 1.01% | 0.17% | 0.01% | 57.24% | 56.90% |
-| observers-one-off 1397x742 | 1.372 | 1.128 | 6 | 6 | 1.63% | 1.61% | 0.20% | 0.02% | 32.52% | 32.02% |
-| observers-one-off 1920x1080 | 1.663 | 1.414 | 7 | 7 | 1.03% | 0.97% | 0.18% | 0.01% | 58.00% | 57.65% |
-| notes-partial 1397x742 | 1.599 | 1.199 | 7 | 7 | 1.81% | 1.61% | 0.32% | 0.02% | 34.24% | 33.69% |
-| notes-partial 1920x1080 | 1.768 | 1.446 | 7 | 7 | 1.11% | 1.00% | 0.22% | 0.01% | 59.35% | 58.97% |
+| tasks-notes-max 1397x742 | 1.531 | 1.703 | 7 | 8 | 1.78% | 2.04% | 0.27% | 0.38% | 33.86% | 33.60% |
+| tasks-notes-max 1920x1080 | 1.718 | 1.950 | 7 | 7 | 1.14% | 1.45% | 0.19% | 0.36% | 58.93% | 58.84% |
+| observers-notes-max 1397x742 | 1.371 | 2.115 | 6 | 8 | 1.63% | 2.50% | 0.20% | 0.78% | 32.58% | 32.62% |
+| observers-notes-max 1920x1080 | 1.684 | 2.398 | 7 | 8 | 1.09% | 1.85% | 0.19% | 0.74% | 58.05% | 58.29% |
+| history-notes-max 1397x742 | 1.401 | 1.668 | 7 | 8 | 1.68% | 2.13% | 0.20% | 0.38% | 32.40% | 32.16% |
+| history-notes-max 1920x1080 | 1.660 | 1.895 | 7 | 7 | 1.13% | 1.47% | 0.19% | 0.36% | 57.60% | 57.50% |
+| tasks-six 1397x742 | 1.452 | 1.709 | 7 | 8 | 1.64% | 2.03% | 0.20% | 0.38% | 32.84% | 32.60% |
+| tasks-six 1920x1080 | 1.683 | 1.916 | 7 | 7 | 1.06% | 1.37% | 0.17% | 0.35% | 57.24% | 57.16% |
+| observers-one-off 1397x742 | 1.372 | 2.116 | 6 | 8 | 1.63% | 2.50% | 0.20% | 0.78% | 32.52% | 32.56% |
+| observers-one-off 1920x1080 | 1.663 | 2.377 | 7 | 8 | 1.03% | 1.79% | 0.18% | 0.73% | 58.00% | 58.24% |
+| notes-partial 1397x742 | 1.599 | 1.694 | 7 | 7 | 1.81% | 2.02% | 0.32% | 0.39% | 34.24% | 33.94% |
+| notes-partial 1920x1080 | 1.768 | 1.922 | 7 | 7 | 1.11% | 1.37% | 0.22% | 0.35% | 59.35% | 59.23% |
 
 ## Coalescência
 
@@ -484,17 +505,17 @@ mudança de tamanho nem de estado não repintam nada.
 - [worst-04-tasks-six-1397x742-3x.png](worst-04-tasks-six-1397x742-3x.png)
 - [worst-05-observers-one-off-1397x742-3x.png](worst-05-observers-one-off-1397x742-3x.png)
 - [worst-06-notes-partial-1397x742-3x.png](worst-06-notes-partial-1397x742-3x.png)
-- [worst-07-tasks-notes-max-1397x742-3x.png](worst-07-tasks-notes-max-1397x742-3x.png)
-- [worst-08-observers-notes-max-1397x742-3x.png](worst-08-observers-notes-max-1397x742-3x.png)
-- [worst-09-history-notes-max-1397x742-3x.png](worst-09-history-notes-max-1397x742-3x.png)
-- [worst-10-tasks-six-1397x742-3x.png](worst-10-tasks-six-1397x742-3x.png)
+- [worst-07-tasks-notes-max-1920x1080-3x.png](worst-07-tasks-notes-max-1920x1080-3x.png)
+- [worst-08-observers-notes-max-1920x1080-3x.png](worst-08-observers-notes-max-1920x1080-3x.png)
+- [worst-09-history-notes-max-1920x1080-3x.png](worst-09-history-notes-max-1920x1080-3x.png)
+- [worst-10-tasks-six-1920x1080-3x.png](worst-10-tasks-six-1920x1080-3x.png)
 
 <details><summary>Tabela completa das 312 caixas</summary>
 
 | Estado/tamanho | Texto | Java L/R/T/B | Web antes L/R/T/B | Web depois L/R/T/B | Erro antes L/R/T/B | Erro depois L/R/T/B | Altura Java/antes/depois |
 |---|---|---:|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | logo-observer | 135/289/126/195 | 135/289/126/195 | 135/289/126/195 | 0/0/0/0 | 0/0/0/0 | 70/70/70 |
-| tasks-notes-max 1397x742 | logo-notes | 157/271/167/218 | 157/271/167/218 | 157/271/167/218 | 0/0/0/0 | 0/0/0/0 | 52/52/52 |
+| tasks-notes-max 1397x742 | logo-observer | 126/297/133/170 | 126/297/133/170 | 126/297/133/170 | 0/0/0/0 | 0/0/0/0 | 38/38/38 |
+| tasks-notes-max 1397x742 | logo-notes | 127/292/171/218 | 127/292/171/218 | 127/292/171/218 | 0/0/0/0 | 0/0/0/0 | 48/48/48 |
 | tasks-notes-max 1397x742 | nav-list | 206/267/292/316 | 206/267/292/316 | 206/267/292/316 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | tasks-notes-max 1397x742 | nav-observers | 186/281/376/399 | 186/281/376/399 | 186/281/376/399 | 0/0/0/0 | 0/0/0/0 | 24/24/24 |
 | tasks-notes-max 1397x742 | nav-history | 196/289/460/481 | 196/289/460/481 | 196/289/460/481 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
@@ -518,8 +539,8 @@ mudança de tamanho nem de estado não repintam nada.
 | tasks-notes-max 1397x742 | achievement-title | 1098/1239/536/553 | 1098/1239/536/553 | 1098/1239/536/552 | 0/0/0/0 | 0/0/0/1 | 18/18/17 |
 | tasks-notes-max 1397x742 | achievement-state | 1094/1243/567/580 | 1094/1243/567/580 | 1094/1243/567/580 | 0/0/0/0 | 0/0/0/0 | 14/14/14 |
 | tasks-notes-max 1397x742 | footer | 337/1033/632/678 | 337/1033/632/678 | 337/1033/632/678 | 0/0/0/0 | 0/0/0/0 | 47/47/47 |
-| tasks-notes-max 1920x1080 | logo-observer | 186/398/203/298 | 186/398/203/298 | 186/398/203/298 | 0/0/0/0 | 0/0/0/0 | 96/96/96 |
-| tasks-notes-max 1920x1080 | logo-notes | 216/373/259/330 | 216/373/259/330 | 216/373/259/330 | 0/0/0/0 | 0/0/0/0 | 72/72/72 |
+| tasks-notes-max 1920x1080 | logo-observer | 173/409/212/264 | 173/409/212/264 | 173/409/212/264 | 0/0/0/0 | 0/0/0/0 | 53/53/53 |
+| tasks-notes-max 1920x1080 | logo-notes | 176/402/265/330 | 176/402/265/330 | 176/402/265/330 | 0/0/0/0 | 0/0/0/0 | 66/66/66 |
 | tasks-notes-max 1920x1080 | nav-list | 283/366/431/464 | 283/366/431/464 | 283/366/431/464 | 0/0/0/0 | 0/0/0/0 | 34/34/34 |
 | tasks-notes-max 1920x1080 | nav-observers | 255/386/547/578 | 255/386/547/578 | 255/386/547/578 | 0/0/0/0 | 0/0/0/0 | 32/32/32 |
 | tasks-notes-max 1920x1080 | nav-history | 270/397/663/692 | 270/397/663/692 | 270/397/663/692 | 0/0/0/0 | 0/0/0/0 | 30/30/30 |
@@ -543,14 +564,14 @@ mudança de tamanho nem de estado não repintam nada.
 | tasks-notes-max 1920x1080 | achievement-title | 1507/1706/766/790 | 1507/1706/766/790 | 1507/1706/766/790 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | tasks-notes-max 1920x1080 | achievement-state | 1505/1706/809/828 | 1505/1706/809/828 | 1505/1706/809/828 | 0/0/0/0 | 0/0/0/0 | 20/20/20 |
 | tasks-notes-max 1920x1080 | footer | 464/1420/898/962 | 464/1420/898/962 | 464/1420/898/962 | 0/0/0/0 | 0/0/0/0 | 65/65/65 |
-| observers-notes-max 1397x742 | logo-observer | 135/289/126/195 | 135/289/126/195 | 135/289/126/195 | 0/0/0/0 | 0/0/0/0 | 70/70/70 |
-| observers-notes-max 1397x742 | logo-notes | 157/271/167/218 | 157/271/167/218 | 157/271/167/218 | 0/0/0/0 | 0/0/0/0 | 52/52/52 |
+| observers-notes-max 1397x742 | logo-observer | 126/297/133/170 | 126/297/133/170 | 126/297/133/170 | 0/0/0/0 | 0/0/0/0 | 38/38/38 |
+| observers-notes-max 1397x742 | logo-notes | 127/292/171/218 | 127/292/171/218 | 127/292/171/218 | 0/0/0/0 | 0/0/0/0 | 48/48/48 |
 | observers-notes-max 1397x742 | nav-list | 206/267/292/316 | 206/267/292/316 | 206/267/292/316 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | observers-notes-max 1397x742 | nav-observers | 186/281/376/399 | 186/281/376/399 | 186/281/376/399 | 0/0/0/0 | 0/0/0/0 | 24/24/24 |
 | observers-notes-max 1397x742 | nav-history | 196/289/460/481 | 196/289/460/481 | 196/289/460/481 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
 | observers-notes-max 1397x742 | input-placeholder | 393/661/122/137 | 393/661/122/137 | 393/661/122/137 | 0/0/0/0 | 0/0/0/0 | 16/16/16 |
 | observers-notes-max 1397x742 | add-button | 1095/1241/104/154 | 1095/1241/104/154 | 1095/1241/104/154 | 0/0/0/0 | 0/0/0/0 | 51/51/51 |
-| observers-notes-max 1397x742 | main-ribbon | 371/540/181/226 | 371/540/181/226 | 371/540/181/226 | 0/0/0/0 | 0/0/0/0 | 46/46/46 |
+| observers-notes-max 1397x742 | main-ribbon | 378/519/181/226 | 378/519/181/226 | 378/519/181/226 | 0/0/0/0 | 0/0/0/0 | 46/46/46 |
 | observers-notes-max 1397x742 | observer-title-1 | 437/525/290/305 | 437/525/290/305 | 437/525/290/305 | 0/0/0/0 | 0/0/0/0 | 16/16/16 |
 | observers-notes-max 1397x742 | observer-description-1 | 437/594/315/326 | 437/594/315/326 | 437/594/315/326 | 0/0/0/0 | 0/0/0/0 | 12/12/12 |
 | observers-notes-max 1397x742 | observer-title-2 | 437/528/398/413 | 437/528/398/413 | 437/528/397/413 | 0/0/0/0 | 0/0/1/0 | 16/16/17 |
@@ -569,14 +590,14 @@ mudança de tamanho nem de estado não repintam nada.
 | observers-notes-max 1397x742 | achievement-title | 1098/1239/536/553 | 1098/1239/536/553 | 1098/1239/536/552 | 0/0/0/0 | 0/0/0/1 | 18/18/17 |
 | observers-notes-max 1397x742 | achievement-state | 1094/1243/567/580 | 1094/1243/567/580 | 1094/1243/567/580 | 0/0/0/0 | 0/0/0/0 | 14/14/14 |
 | observers-notes-max 1397x742 | footer | 337/1033/632/678 | 337/1033/632/678 | 337/1033/632/678 | 0/0/0/0 | 0/0/0/0 | 47/47/47 |
-| observers-notes-max 1920x1080 | logo-observer | 186/398/203/298 | 186/398/203/298 | 186/398/203/298 | 0/0/0/0 | 0/0/0/0 | 96/96/96 |
-| observers-notes-max 1920x1080 | logo-notes | 216/373/259/330 | 216/373/259/330 | 216/373/259/330 | 0/0/0/0 | 0/0/0/0 | 72/72/72 |
+| observers-notes-max 1920x1080 | logo-observer | 173/409/212/264 | 173/409/212/264 | 173/409/212/264 | 0/0/0/0 | 0/0/0/0 | 53/53/53 |
+| observers-notes-max 1920x1080 | logo-notes | 176/402/265/330 | 176/402/265/330 | 176/402/265/330 | 0/0/0/0 | 0/0/0/0 | 66/66/66 |
 | observers-notes-max 1920x1080 | nav-list | 283/366/431/464 | 283/366/431/464 | 283/366/431/464 | 0/0/0/0 | 0/0/0/0 | 34/34/34 |
 | observers-notes-max 1920x1080 | nav-observers | 255/386/547/578 | 255/386/547/578 | 255/386/547/578 | 0/0/0/0 | 0/0/0/0 | 32/32/32 |
 | observers-notes-max 1920x1080 | nav-history | 270/397/663/692 | 270/397/663/692 | 270/397/663/692 | 0/0/0/0 | 0/0/0/0 | 30/30/30 |
 | observers-notes-max 1920x1080 | input-placeholder | 540/904/197/219 | 540/904/197/219 | 540/904/197/219 | 0/0/0/0 | 0/0/0/0 | 23/23/23 |
 | observers-notes-max 1920x1080 | add-button | 1505/1706/173/243 | 1505/1706/173/243 | 1505/1706/173/243 | 0/0/0/0 | 0/0/0/0 | 71/71/71 |
-| observers-notes-max 1920x1080 | main-ribbon | 510/743/279/342 | 510/743/279/342 | 510/743/279/342 | 0/0/0/0 | 0/0/0/0 | 64/64/64 |
+| observers-notes-max 1920x1080 | main-ribbon | 519/713/279/342 | 519/713/279/342 | 519/713/279/342 | 0/0/0/0 | 0/0/0/0 | 64/64/64 |
 | observers-notes-max 1920x1080 | observer-title-1 | 601/721/428/449 | 601/721/428/449 | 601/721/428/449 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
 | observers-notes-max 1920x1080 | observer-description-1 | 600/817/463/478 | 600/817/463/478 | 600/817/463/478 | 0/0/0/0 | 0/0/0/0 | 16/16/16 |
 | observers-notes-max 1920x1080 | observer-title-2 | 600/726/576/598 | 600/726/576/598 | 600/726/576/598 | 0/0/0/0 | 0/0/0/0 | 23/23/23 |
@@ -595,8 +616,8 @@ mudança de tamanho nem de estado não repintam nada.
 | observers-notes-max 1920x1080 | achievement-title | 1507/1706/766/790 | 1507/1706/766/790 | 1507/1706/766/790 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | observers-notes-max 1920x1080 | achievement-state | 1505/1706/809/828 | 1505/1706/809/828 | 1505/1706/809/828 | 0/0/0/0 | 0/0/0/0 | 20/20/20 |
 | observers-notes-max 1920x1080 | footer | 464/1420/898/962 | 464/1420/898/962 | 464/1420/898/962 | 0/0/0/0 | 0/0/0/0 | 65/65/65 |
-| history-notes-max 1397x742 | logo-observer | 135/289/126/195 | 135/289/126/195 | 135/289/126/195 | 0/0/0/0 | 0/0/0/0 | 70/70/70 |
-| history-notes-max 1397x742 | logo-notes | 157/271/167/218 | 157/271/167/218 | 157/271/167/218 | 0/0/0/0 | 0/0/0/0 | 52/52/52 |
+| history-notes-max 1397x742 | logo-observer | 126/297/133/170 | 126/297/133/170 | 126/297/133/170 | 0/0/0/0 | 0/0/0/0 | 38/38/38 |
+| history-notes-max 1397x742 | logo-notes | 127/292/171/218 | 127/292/171/218 | 127/292/171/218 | 0/0/0/0 | 0/0/0/0 | 48/48/48 |
 | history-notes-max 1397x742 | nav-list | 206/267/292/316 | 206/267/292/316 | 206/267/292/316 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | history-notes-max 1397x742 | nav-observers | 186/281/376/399 | 186/281/376/399 | 186/281/376/399 | 0/0/0/0 | 0/0/0/0 | 24/24/24 |
 | history-notes-max 1397x742 | nav-history | 196/289/460/481 | 196/289/460/481 | 196/289/460/481 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
@@ -624,8 +645,8 @@ mudança de tamanho nem de estado não repintam nada.
 | history-notes-max 1397x742 | achievement-title | 1098/1239/536/553 | 1098/1239/536/553 | 1098/1239/536/552 | 0/0/0/0 | 0/0/0/1 | 18/18/17 |
 | history-notes-max 1397x742 | achievement-state | 1094/1243/567/580 | 1094/1243/567/580 | 1094/1243/567/580 | 0/0/0/0 | 0/0/0/0 | 14/14/14 |
 | history-notes-max 1397x742 | footer | 337/1033/632/678 | 337/1033/632/678 | 337/1033/632/678 | 0/0/0/0 | 0/0/0/0 | 47/47/47 |
-| history-notes-max 1920x1080 | logo-observer | 186/398/203/298 | 186/398/203/298 | 186/398/203/298 | 0/0/0/0 | 0/0/0/0 | 96/96/96 |
-| history-notes-max 1920x1080 | logo-notes | 216/373/259/330 | 216/373/259/330 | 216/373/259/330 | 0/0/0/0 | 0/0/0/0 | 72/72/72 |
+| history-notes-max 1920x1080 | logo-observer | 173/409/212/264 | 173/409/212/264 | 173/409/212/264 | 0/0/0/0 | 0/0/0/0 | 53/53/53 |
+| history-notes-max 1920x1080 | logo-notes | 176/402/265/330 | 176/402/265/330 | 176/402/265/330 | 0/0/0/0 | 0/0/0/0 | 66/66/66 |
 | history-notes-max 1920x1080 | nav-list | 283/366/431/464 | 283/366/431/464 | 283/366/431/464 | 0/0/0/0 | 0/0/0/0 | 34/34/34 |
 | history-notes-max 1920x1080 | nav-observers | 255/386/547/578 | 255/386/547/578 | 255/386/547/578 | 0/0/0/0 | 0/0/0/0 | 32/32/32 |
 | history-notes-max 1920x1080 | nav-history | 270/397/663/692 | 270/397/663/692 | 270/397/663/692 | 0/0/0/0 | 0/0/0/0 | 30/30/30 |
@@ -653,8 +674,8 @@ mudança de tamanho nem de estado não repintam nada.
 | history-notes-max 1920x1080 | achievement-title | 1507/1706/766/790 | 1507/1706/766/790 | 1507/1706/766/790 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | history-notes-max 1920x1080 | achievement-state | 1505/1706/809/828 | 1505/1706/809/828 | 1505/1706/809/828 | 0/0/0/0 | 0/0/0/0 | 20/20/20 |
 | history-notes-max 1920x1080 | footer | 464/1420/898/962 | 464/1420/898/962 | 464/1420/898/962 | 0/0/0/0 | 0/0/0/0 | 65/65/65 |
-| tasks-six 1397x742 | logo-observer | 135/289/126/195 | 135/289/126/195 | 135/289/126/195 | 0/0/0/0 | 0/0/0/0 | 70/70/70 |
-| tasks-six 1397x742 | logo-notes | 157/271/167/218 | 157/271/167/218 | 157/271/167/218 | 0/0/0/0 | 0/0/0/0 | 52/52/52 |
+| tasks-six 1397x742 | logo-observer | 126/297/133/170 | 126/297/133/170 | 126/297/133/170 | 0/0/0/0 | 0/0/0/0 | 38/38/38 |
+| tasks-six 1397x742 | logo-notes | 127/292/171/218 | 127/292/171/218 | 127/292/171/218 | 0/0/0/0 | 0/0/0/0 | 48/48/48 |
 | tasks-six 1397x742 | nav-list | 206/267/292/316 | 206/267/292/316 | 206/267/292/316 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | tasks-six 1397x742 | nav-observers | 186/281/376/399 | 186/281/376/399 | 186/281/376/399 | 0/0/0/0 | 0/0/0/0 | 24/24/24 |
 | tasks-six 1397x742 | nav-history | 196/289/460/481 | 196/289/460/481 | 196/289/460/481 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
@@ -680,8 +701,8 @@ mudança de tamanho nem de estado não repintam nada.
 | tasks-six 1397x742 | achievement-title | 1111/1226/536/555 | 1111/1226/536/555 | 1111/1226/536/555 | 0/0/0/0 | 0/0/0/0 | 20/20/20 |
 | tasks-six 1397x742 | achievement-state | 1111/1225/566/582 | 1111/1225/566/582 | 1111/1225/566/582 | 0/0/0/0 | 0/0/0/0 | 17/17/17 |
 | tasks-six 1397x742 | footer | 337/1033/632/678 | 337/1033/632/678 | 337/1033/632/678 | 0/0/0/0 | 0/0/0/0 | 47/47/47 |
-| tasks-six 1920x1080 | logo-observer | 186/398/203/298 | 186/398/203/298 | 186/398/203/298 | 0/0/0/0 | 0/0/0/0 | 96/96/96 |
-| tasks-six 1920x1080 | logo-notes | 216/373/259/330 | 216/373/259/330 | 216/373/259/330 | 0/0/0/0 | 0/0/0/0 | 72/72/72 |
+| tasks-six 1920x1080 | logo-observer | 173/409/212/264 | 173/409/212/264 | 173/409/212/264 | 0/0/0/0 | 0/0/0/0 | 53/53/53 |
+| tasks-six 1920x1080 | logo-notes | 176/402/265/330 | 176/402/265/330 | 176/402/265/330 | 0/0/0/0 | 0/0/0/0 | 66/66/66 |
 | tasks-six 1920x1080 | nav-list | 283/366/431/464 | 283/366/431/464 | 283/366/431/464 | 0/0/0/0 | 0/0/0/0 | 34/34/34 |
 | tasks-six 1920x1080 | nav-observers | 255/386/547/578 | 255/386/547/578 | 255/386/547/578 | 0/0/0/0 | 0/0/0/0 | 32/32/32 |
 | tasks-six 1920x1080 | nav-history | 270/397/663/692 | 270/397/663/692 | 270/397/663/692 | 0/0/0/0 | 0/0/0/0 | 30/30/30 |
@@ -707,14 +728,14 @@ mudança de tamanho nem de estado não repintam nada.
 | tasks-six 1920x1080 | achievement-title | 1527/1686/766/794 | 1527/1686/766/794 | 1527/1686/766/794 | 0/0/0/0 | 0/0/0/0 | 29/29/29 |
 | tasks-six 1920x1080 | achievement-state | 1526/1686/808/830 | 1526/1686/808/830 | 1526/1686/808/830 | 0/0/0/0 | 0/0/0/0 | 23/23/23 |
 | tasks-six 1920x1080 | footer | 464/1420/898/962 | 464/1420/898/962 | 464/1420/898/962 | 0/0/0/0 | 0/0/0/0 | 65/65/65 |
-| observers-one-off 1397x742 | logo-observer | 135/289/126/195 | 135/289/126/195 | 135/289/126/195 | 0/0/0/0 | 0/0/0/0 | 70/70/70 |
-| observers-one-off 1397x742 | logo-notes | 157/271/167/218 | 157/271/167/218 | 157/271/167/218 | 0/0/0/0 | 0/0/0/0 | 52/52/52 |
+| observers-one-off 1397x742 | logo-observer | 126/297/133/170 | 126/297/133/170 | 126/297/133/170 | 0/0/0/0 | 0/0/0/0 | 38/38/38 |
+| observers-one-off 1397x742 | logo-notes | 127/292/171/218 | 127/292/171/218 | 127/292/171/218 | 0/0/0/0 | 0/0/0/0 | 48/48/48 |
 | observers-one-off 1397x742 | nav-list | 206/267/292/316 | 206/267/292/316 | 206/267/292/316 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | observers-one-off 1397x742 | nav-observers | 186/281/376/399 | 186/281/376/399 | 186/281/376/399 | 0/0/0/0 | 0/0/0/0 | 24/24/24 |
 | observers-one-off 1397x742 | nav-history | 196/289/460/481 | 196/289/460/481 | 196/289/460/481 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
 | observers-one-off 1397x742 | input-placeholder | 393/661/122/137 | 393/661/122/137 | 393/661/122/137 | 0/0/0/0 | 0/0/0/0 | 16/16/16 |
 | observers-one-off 1397x742 | add-button | 1095/1241/104/154 | 1095/1241/104/154 | 1095/1241/104/154 | 0/0/0/0 | 0/0/0/0 | 51/51/51 |
-| observers-one-off 1397x742 | main-ribbon | 371/540/181/226 | 371/540/181/226 | 371/540/181/226 | 0/0/0/0 | 0/0/0/0 | 46/46/46 |
+| observers-one-off 1397x742 | main-ribbon | 378/519/181/226 | 378/519/181/226 | 378/519/181/226 | 0/0/0/0 | 0/0/0/0 | 46/46/46 |
 | observers-one-off 1397x742 | observer-title-1 | 437/525/290/305 | 437/525/290/305 | 437/525/290/305 | 0/0/0/0 | 0/0/0/0 | 16/16/16 |
 | observers-one-off 1397x742 | observer-description-1 | 437/594/315/326 | 437/594/315/326 | 437/594/315/326 | 0/0/0/0 | 0/0/0/0 | 12/12/12 |
 | observers-one-off 1397x742 | observer-title-2 | 437/528/398/413 | 437/528/398/413 | 437/528/397/413 | 0/0/0/0 | 0/0/1/0 | 16/16/17 |
@@ -733,14 +754,14 @@ mudança de tamanho nem de estado não repintam nada.
 | observers-one-off 1397x742 | achievement-title | 1111/1226/536/555 | 1111/1226/536/555 | 1111/1226/536/555 | 0/0/0/0 | 0/0/0/0 | 20/20/20 |
 | observers-one-off 1397x742 | achievement-state | 1111/1225/566/582 | 1111/1225/566/582 | 1111/1225/566/582 | 0/0/0/0 | 0/0/0/0 | 17/17/17 |
 | observers-one-off 1397x742 | footer | 337/1033/632/678 | 337/1033/632/678 | 337/1033/632/678 | 0/0/0/0 | 0/0/0/0 | 47/47/47 |
-| observers-one-off 1920x1080 | logo-observer | 186/398/203/298 | 186/398/203/298 | 186/398/203/298 | 0/0/0/0 | 0/0/0/0 | 96/96/96 |
-| observers-one-off 1920x1080 | logo-notes | 216/373/259/330 | 216/373/259/330 | 216/373/259/330 | 0/0/0/0 | 0/0/0/0 | 72/72/72 |
+| observers-one-off 1920x1080 | logo-observer | 173/409/212/264 | 173/409/212/264 | 173/409/212/264 | 0/0/0/0 | 0/0/0/0 | 53/53/53 |
+| observers-one-off 1920x1080 | logo-notes | 176/402/265/330 | 176/402/265/330 | 176/402/265/330 | 0/0/0/0 | 0/0/0/0 | 66/66/66 |
 | observers-one-off 1920x1080 | nav-list | 283/366/431/464 | 283/366/431/464 | 283/366/431/464 | 0/0/0/0 | 0/0/0/0 | 34/34/34 |
 | observers-one-off 1920x1080 | nav-observers | 255/386/547/578 | 255/386/547/578 | 255/386/547/578 | 0/0/0/0 | 0/0/0/0 | 32/32/32 |
 | observers-one-off 1920x1080 | nav-history | 270/397/663/692 | 270/397/663/692 | 270/397/663/692 | 0/0/0/0 | 0/0/0/0 | 30/30/30 |
 | observers-one-off 1920x1080 | input-placeholder | 540/904/197/219 | 540/904/197/219 | 540/904/197/219 | 0/0/0/0 | 0/0/0/0 | 23/23/23 |
 | observers-one-off 1920x1080 | add-button | 1505/1706/173/243 | 1505/1706/173/243 | 1505/1706/173/243 | 0/0/0/0 | 0/0/0/0 | 71/71/71 |
-| observers-one-off 1920x1080 | main-ribbon | 510/743/279/342 | 510/743/279/342 | 510/743/279/342 | 0/0/0/0 | 0/0/0/0 | 64/64/64 |
+| observers-one-off 1920x1080 | main-ribbon | 519/713/279/342 | 519/713/279/342 | 519/713/279/342 | 0/0/0/0 | 0/0/0/0 | 64/64/64 |
 | observers-one-off 1920x1080 | observer-title-1 | 601/721/428/449 | 601/721/428/449 | 601/721/428/449 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
 | observers-one-off 1920x1080 | observer-description-1 | 600/817/463/478 | 600/817/463/478 | 600/817/463/478 | 0/0/0/0 | 0/0/0/0 | 16/16/16 |
 | observers-one-off 1920x1080 | observer-title-2 | 600/726/576/598 | 600/726/576/598 | 600/726/576/598 | 0/0/0/0 | 0/0/0/0 | 23/23/23 |
@@ -759,8 +780,8 @@ mudança de tamanho nem de estado não repintam nada.
 | observers-one-off 1920x1080 | achievement-title | 1527/1686/766/794 | 1527/1686/766/794 | 1527/1686/766/794 | 0/0/0/0 | 0/0/0/0 | 29/29/29 |
 | observers-one-off 1920x1080 | achievement-state | 1526/1686/808/830 | 1526/1686/808/830 | 1526/1686/808/830 | 0/0/0/0 | 0/0/0/0 | 23/23/23 |
 | observers-one-off 1920x1080 | footer | 464/1420/898/962 | 464/1420/898/962 | 464/1420/898/962 | 0/0/0/0 | 0/0/0/0 | 65/65/65 |
-| notes-partial 1397x742 | logo-observer | 135/289/126/195 | 135/289/126/195 | 135/289/126/195 | 0/0/0/0 | 0/0/0/0 | 70/70/70 |
-| notes-partial 1397x742 | logo-notes | 157/271/167/218 | 157/271/167/218 | 157/271/167/218 | 0/0/0/0 | 0/0/0/0 | 52/52/52 |
+| notes-partial 1397x742 | logo-observer | 126/297/133/170 | 126/297/133/170 | 126/297/133/170 | 0/0/0/0 | 0/0/0/0 | 38/38/38 |
+| notes-partial 1397x742 | logo-notes | 127/292/171/218 | 127/292/171/218 | 127/292/171/218 | 0/0/0/0 | 0/0/0/0 | 48/48/48 |
 | notes-partial 1397x742 | nav-list | 206/267/292/316 | 206/267/292/316 | 206/267/292/316 | 0/0/0/0 | 0/0/0/0 | 25/25/25 |
 | notes-partial 1397x742 | nav-observers | 186/281/376/399 | 186/281/376/399 | 186/281/376/399 | 0/0/0/0 | 0/0/0/0 | 24/24/24 |
 | notes-partial 1397x742 | nav-history | 196/289/460/481 | 196/289/460/481 | 196/289/460/481 | 0/0/0/0 | 0/0/0/0 | 22/22/22 |
@@ -782,8 +803,8 @@ mudança de tamanho nem de estado não repintam nada.
 | notes-partial 1397x742 | achievement-title | 1111/1226/536/555 | 1111/1226/536/555 | 1111/1226/536/555 | 0/0/0/0 | 0/0/0/0 | 20/20/20 |
 | notes-partial 1397x742 | achievement-state | 1115/1221/566/580 | 1115/1221/566/580 | 1115/1221/566/580 | 0/0/0/0 | 0/0/0/0 | 15/15/15 |
 | notes-partial 1397x742 | footer | 337/1033/632/678 | 337/1033/632/678 | 337/1033/632/678 | 0/0/0/0 | 0/0/0/0 | 47/47/47 |
-| notes-partial 1920x1080 | logo-observer | 186/398/203/298 | 186/398/203/298 | 186/398/203/298 | 0/0/0/0 | 0/0/0/0 | 96/96/96 |
-| notes-partial 1920x1080 | logo-notes | 216/373/259/330 | 216/373/259/330 | 216/373/259/330 | 0/0/0/0 | 0/0/0/0 | 72/72/72 |
+| notes-partial 1920x1080 | logo-observer | 173/409/212/264 | 173/409/212/264 | 173/409/212/264 | 0/0/0/0 | 0/0/0/0 | 53/53/53 |
+| notes-partial 1920x1080 | logo-notes | 176/402/265/330 | 176/402/265/330 | 176/402/265/330 | 0/0/0/0 | 0/0/0/0 | 66/66/66 |
 | notes-partial 1920x1080 | nav-list | 283/366/431/464 | 283/366/431/464 | 283/366/431/464 | 0/0/0/0 | 0/0/0/0 | 34/34/34 |
 | notes-partial 1920x1080 | nav-observers | 255/386/547/578 | 255/386/547/578 | 255/386/547/578 | 0/0/0/0 | 0/0/0/0 | 32/32/32 |
 | notes-partial 1920x1080 | nav-history | 270/397/663/692 | 270/397/663/692 | 270/397/663/692 | 0/0/0/0 | 0/0/0/0 | 30/30/30 |

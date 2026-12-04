@@ -53,9 +53,9 @@ export function buildRegions(model, dims, javaText) {
 
   // Logo
   const logo = Layout.logo
-  const line1 = { x: logo.x + logo.width * 0.11, y: logo.y + logo.height * 0.29, width: logo.width * 0.78, height: logo.height * 0.25 }
-  const line2 = { x: logo.x + logo.width * 0.23, y: logo.y + logo.height * 0.48, width: logo.width * 0.56, height: logo.height * 0.25 }
-  T('logo-line-notes', centeredLine(line2, 31, 6)); T('logo-line-observer', centeredLine(line1, 42, 6))
+  const line1 = { x: logo.x + logo.width * 0.0407, y: logo.y + logo.height * 0.2745, width: logo.width * 0.9, height: logo.height * 0.25 }
+  const line2 = { x: logo.x + logo.width * 0.0407, y: logo.y + logo.height * 0.4937, width: logo.width * 0.9, height: logo.height * 0.25 }
+  T('logo-line-notes', centeredLine(line2, 27.6, 6)); T('logo-line-observer', centeredLine(line1, 27.6, 6))
 
   // Navegação: MainScene.navButton
   for (const [key, r, icon, label, size] of [['list', Layout.navList, 'tinyHeart', 'LIST', f32(27.9)], ['alerts', Layout.navAlerts, 'tinyStar', 'ALERTS', 26], ['record', Layout.navRecord, 'tinyBook', 'RECORD', 24]]) {
@@ -77,8 +77,9 @@ export function buildRegions(model, dims, javaText) {
   T('add-label', centeredLine(moved(scaled(addVisual, 0.86), 0, 3), 32, 5))
 
   // Painel central
-  const ribbon = model.mode === 'OBSERVERS' ? Layout.mainRibbonWide : Layout.mainRibbon
-  const title = model.mode === 'TASKS' ? 'Tarefas' : model.mode === 'OBSERVERS' ? 'Observadores' : 'Histórico'
+  // Desvio do Java (docs/desvios-java.md): a web usa a faixa normal com "Alertas" na página ALERTS.
+  const ribbon = Layout.mainRibbon
+  const title = model.mode === 'TASKS' ? 'Tarefas' : model.mode === 'OBSERVERS' ? 'Alertas' : 'Histórico'
   const accented = title === 'Histórico', titleSize = title.length > 10 ? 29 : accented ? 28 : 31
   T('main-ribbon-title', centeredLine({ x: ribbon.x + ribbon.width * 0.16, y: ribbon.y + ribbon.height * (accented ? 0.30 : 0.27), width: ribbon.width * 0.68, height: ribbon.height * 0.55 }, titleSize, 5))
   if (model.mode === 'TASKS') {

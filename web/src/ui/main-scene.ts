@@ -347,8 +347,9 @@ export class MainScene {
   private async logo(ctx: CanvasRenderingContext2D, surface: Surface): Promise<void> {
     await surface.sprite('logo', Layout.logo)
     const r = Layout.logo
-    centered(ctx, 'Observer', displayFont(42), { x: r.x + r.width * .11, y: r.y + r.height * .29, width: r.width * .78, height: r.height * .25 }, '#fff', '#b02a60', 6)
-    centered(ctx, 'Notes', displayFont(31), { x: r.x + r.width * .23, y: r.y + r.height * .48, width: r.width * .56, height: r.height * .25 }, '#fff', '#b02a60', 6)
+    // Nome do app dentro da costura do coração: duas linhas do mesmo tamanho, folga de 8 px (docs/desvios-java.md).
+    centered(ctx, 'My Sweet', displayFont(27.6), { x: r.x + r.width * .0407, y: r.y + r.height * .2745, width: r.width * .9, height: r.height * .25 }, '#fff', '#b02a60', 6)
+    centered(ctx, 'Diary', displayFont(27.6), { x: r.x + r.width * .0407, y: r.y + r.height * .4937, width: r.width * .9, height: r.height * .25 }, '#fff', '#b02a60', 6)
   }
 
   private async navigation(ctx: CanvasRenderingContext2D, s: Surface): Promise<void> {
@@ -423,8 +424,9 @@ export class MainScene {
   private async mainPanel(ctx: CanvasRenderingContext2D, s: Surface, m: ScreenModel): Promise<void> {
     this.panel(ctx, Layout.mainPanel, false)
     const list = playlistOpen(m)
-    await this.ribbon(ctx, s, 'titlePink', m.mode === 'OBSERVERS' && !list ? Layout.mainRibbonWide : Layout.mainRibbon,
-      list ? 'Playlist' : m.mode === 'TASKS' ? 'Tarefas' : m.mode === 'OBSERVERS' ? 'Observadores' : 'Histórico', '#b8205f')
+    // Desvio do Java (docs/desvios-java.md): a página ALERTS usa a faixa normal com "Alertas".
+    await this.ribbon(ctx, s, 'titlePink', Layout.mainRibbon,
+      list ? 'Playlist' : m.mode === 'TASKS' ? 'Tarefas' : m.mode === 'OBSERVERS' ? 'Alertas' : 'Histórico', '#b8205f')
     if (list) { await drawPlaylist(this.kit(ctx, s), playerOf(m)); return }
     if (m.mode === 'TASKS') await this.tasks(ctx, s, m)
     if (m.mode === 'OBSERVERS') await this.observers(ctx, s, m)

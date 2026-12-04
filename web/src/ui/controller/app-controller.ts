@@ -18,7 +18,7 @@ import { assembleScreen, pageCount, TASKS_PER_PAGE } from './screen-assembler'
 /** Tempo que um aviso fica no rodapé. */
 export const NOTICE_MILLIS = 4000
 const HISTORY_ROWS = 6
-export const NEW_VERSION_MESSAGE = 'Nova versão pronta: feche e abra o MyDiary'
+export const NEW_VERSION_MESSAGE = 'Nova versão pronta: feche e abra o My Sweet Diary'
 
 export interface ControllerOptions {
   readonly scheduler?: (task: () => void, millis: number) => void

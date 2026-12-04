@@ -210,7 +210,7 @@ export function mountNotebook(elements: NotebookElements, app: AppCore, onError:
     model = controller.model()
     interaction.modelChanged()
     root.dataset.renderState = model.mode
-    canvas.setAttribute('aria-label', `MyDiary ${model.mode}`)
+    canvas.setAttribute('aria-label', `My Sweet Diary ${model.mode}`)
     if (announcer.textContent !== model.feedback.notice) announcer.textContent = model.feedback.notice
     refresh()
   }

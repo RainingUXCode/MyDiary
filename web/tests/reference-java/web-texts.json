@@ -1,0 +1,17 @@
+[
+  {
+    "region": "logo-observer",
+    "text": "My Sweet",
+    "javaFontSize": 27.6
+  },
+  {
+    "region": "logo-notes",
+    "text": "Diary",
+    "javaFontSize": 27.6
+  },
+  {
+    "region": "main-ribbon",
+    "text": "Alertas",
+    "javaFontSize": 31
+  }
+]
