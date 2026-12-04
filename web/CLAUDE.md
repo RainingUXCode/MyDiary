@@ -14,3 +14,11 @@ Etapas (documento "MyDiary Web — Decisões de arquitetura"): 1 fundação (fei
 Pendências importantes: projeto na Vercel; persistência em Firefox e WebKit; conflito de abas no documento notes.
 
 Ritmo: por etapa, planeje em até uma página, implemente tudo, rode os testes, faça o commit (se autorizado) e entregue o resumo. Pare antes só se houver uma decisão que seja minha (layout novo, mudança de regra de negócio, custo alto).
+
+## Princípios SOLID (regra permanente)
+
+1. Antes de alterar código, confira que a mudança respeita as fronteiras: `domain/` e `observer/` não importam `application`, `persistence`, `ui`, `audio`, `music`, `sfx` nem `pwa`; `application` não importa implementações concretas de `persistence` (só portas); `ui` não escreve direto na persistência.
+2. Não refatore por conta própria. Se uma tarefa exigir editar vários arquivos por causa de um tipo fechado (como `PanelMode`), ou fizer `AppCore`/`AppController` crescerem, pare, registre em `web/docs/divida-arquitetural.md` e me avise.
+3. Sem abstração especulativa: só crie interface ou módulo quando um uso real pedir.
+4. Todo resumo de etapa termina com uma linha "SOLID: ok" ou "SOLID: dívida nova — <qual>".
+5. Módulos novos (diário, calendário, perfil, jogos) só entram depois da "etapa zero" de preparação (em `web/docs/divida-arquitetural.md`) e com mockup aprovado.
