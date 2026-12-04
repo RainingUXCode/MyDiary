@@ -20,12 +20,22 @@ const errors = []
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const equal = (actual, expected, message) => check(JSON.stringify(actual) === JSON.stringify(expected), `${message}: ${JSON.stringify(actual)} ≠ ${JSON.stringify(expected)}`)
 
+/** Conta os pedidos de armazenamento persistente sem mudar a resposta do navegador. */
+function countPersist() {
+  window.__persist = 0
+  // No protótipo: o WebKit pode recriar o objeto navigator.storage e perder uma propriedade posta nele.
+  const prototype = window.StorageManager?.prototype, original = prototype?.persist
+  if (original) prototype.persist = function () { window.__persist++; return original.call(this) }
+}
+
 try {
   await server.listen()
   const { Layout } = await server.ssrLoadModule('/src/ui/layout.ts')
   const { checkRect, closeRect, toggleRect, noteCloseRect } = await server.ssrLoadModule('/src/ui/scene-hit.ts')
   const url = `http://127.0.0.1:${port}/`
   context = await engine.launchPersistentContext(path.join(profileRoot, 'profile'), { headless: true, viewport: size, deviceScaleFactor: 1 })
+
+  await context.addInitScript(countPersist)
 
   const watch = page => {
     page.on('pageerror', e => errors.push(e.message))
@@ -85,11 +95,16 @@ try {
     compared++
   }
 
+  const persistCalls = () => page.evaluate(() => window.__persist)
+  equal(await persistCalls(), 0, 'nenhum pedido de persistência na abertura')
+
   // Criar: título vazio avisa; Enter e botão ADD criam.
   await click(Layout.add)
   equal(await notice(), 'Escreva um título para a tarefa', 'aviso de título vazio')
+  equal(await persistCalls(), 0, 'sem gravação, sem pedido')
   await click(Layout.textField)
   await type('Ação número 1'); await press('Enter')
+  equal(await persistCalls(), 1, 'pedido depois da primeira gravação')
   await type('Tarefa 2'); await click(Layout.add)
   await click(Layout.textField)
   for (let i = 3; i <= 7; i++) { await type(`Tarefa ${i}`); await press('Enter') }
@@ -97,6 +112,7 @@ try {
   equal(await titles(), ['Ação número 1', 'Tarefa 2', 'Tarefa 3', 'Tarefa 4', 'Tarefa 5', 'Tarefa 6', 'Tarefa 7'], 'tarefas criadas')
   equal((await stored('state')).taskPage, 1, 'a sétima tarefa abre a segunda página')
   equal(await page.inputValue('input[data-field="task"]'), '', 'campo limpo depois de criar')
+  equal(await persistCalls(), 1, 'um pedido por abertura')
 
   // Paginar.
   await hover(Layout.taskPagePrevious); await sameAsFullRepaint('hover na seta')
@@ -173,18 +189,40 @@ try {
   const before = { state: await stored('state'), notes: await notes(), settings: await stored('settings') }
   await page.reload(); await ready(page)
   await page.waitForTimeout(200)
+  equal(await persistCalls(), 0, 'reabrir não pede')
   equal({ state: await stored('state'), notes: await notes(), settings: await stored('settings') }, before, 'dados depois de recarregar')
   await click(Layout.textField); await type('Depois de recarregar'); await press('Enter')
   equal((await titles()).length, 8, 'criar depois de recarregar')
   equal(await notice(), '', 'sem aviso de falha depois de recarregar')
 
-  // Conflito entre abas no documento notes: a aba atrasada avisa e não sobrescreve.
-  const other = await open()
-  await click(Layout.noteAddRect(1)); await type('Da primeira aba'); await press('Enter')
-  await click(Layout.noteAddRect(1), other); await type('Da segunda aba', other)
-  await other.keyboard.press('Enter'); await other.waitForTimeout(400)
-  equal(await notice(other), 'Falha ao salvar os bilhetes: a mudança ainda não está no disco', 'conflito de bilhetes no rodapé')
-  equal(await notes(), ['Comprar pão e leite', 'Da primeira aba'], 'a aba atrasada não sobrescreve')
+  // Conflito entre abas, nos dois sentidos, em bilhetes e tarefas: a atrasada pede para recarregar e não sobrescreve.
+  const CONFLICT = 'Dados alterados em outra aba. Recarregue a página.'
+  const addNote = async (target, slot, text) => { // slot: primeiro lugar vazio naquela aba
+    await click(Layout.noteAddRect(slot), target); await type(text, target)
+    await target.keyboard.press('Enter'); await target.waitForTimeout(400); await ready(target)
+  }
+  const addTask = async (target, text) => {
+    await target.keyboard.press('Escape'); await click(Layout.textField, target); await type(text, target)
+    await target.keyboard.press('Enter'); await target.waitForTimeout(400); await ready(target)
+  }
+  const refused = async (target, slot, direction) => {
+    const kept = { notes: await notes(), titles: await titles() }
+    return {
+      async note() { await addNote(target, slot, 'Bilhete atrasado'); equal(await notice(target), CONFLICT, `bilhete (${direction})`); equal(await notes(), kept.notes, `bilhetes preservados (${direction})`) },
+      async task() { await addTask(target, 'Tarefa atrasada'); equal(await notice(target), CONFLICT, `tarefa (${direction})`); equal(await titles(), kept.titles, `tarefas preservadas (${direction})`) },
+    }
+  }
+  const second = await open()
+  await addNote(page, 1, 'Da primeira aba'); await addTask(page, 'Tarefa da primeira aba')
+  equal(await notes(), ['Comprar pão e leite', 'Da primeira aba'], 'a primeira aba grava')
+  const behindSecond = await refused(second, 1, 'segunda aba atrasada')
+  await behindSecond.note(); await behindSecond.task()
+  await second.close()
+  const third = await open()
+  await addNote(third, 2, 'Da aba nova'); await addTask(third, 'Tarefa da aba nova')
+  equal((await notes()).at(-1), 'Da aba nova', 'a aba recém-aberta grava')
+  const behindFirst = await refused(page, 2, 'primeira aba atrasada')
+  await behindFirst.task(); await behindFirst.note()
 
   equal(errors, [], 'erros no navegador')
   console.log(`Interação no ${engineName} ${context.browser()?.version() ?? 'n/d'}: ok; ${compared} estados com redesenho parcial idêntico à repintura completa.`)

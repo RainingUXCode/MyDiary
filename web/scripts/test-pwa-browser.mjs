@@ -284,6 +284,8 @@ try {
   })
   equal(outcome, 'redundant', 'instalação incompleta é descartada')
   await page.reload(); await ready(page)
+  // Recarregar faz o navegador procurar a versão C outra vez: o cache dela existe enquanto a nova tentativa baixa.
+  await page.waitForFunction(async () => (await caches.keys()).filter(n => n.startsWith('mydiary-shell-')).length === 1, undefined, { timeout: 30000 })
   equal([await build_(), await shells()], ['b', [`mydiary-shell-${versions.b}`]], 'a versão atual se mantém')
   equal(await database(), updatedSaved, 'IndexedDB intacto (download incompleto)')
 

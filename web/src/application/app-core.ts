@@ -28,14 +28,14 @@ export class AppCore {
   readonly notes: LittleNotesService
   readonly bus: SynchronousEventBus<DomainEvent>
   readonly startupMessages: readonly string[]
-  readonly storagePersisted?: boolean
-  readonly shouldRemindBackup: boolean
   readonly stateRepository: AppStateRepository
   private readonly settingsRepository: AppSettingsRepository
   private readonly saveQueue: AutoSavePublisher<AppSnapshot>
   private page = 0
+  private persisted?: boolean
+  private persistence?: Promise<void>
 
-  private constructor(options: AppCoreOptions, loaded: { snapshot: AppSnapshot; prefs: ObserverPreferences; stateRevision: number; settingsRevision: number; notes: LittleNotesService; messages: readonly string[]; recovered: boolean; storagePersisted?: boolean }) {
+  private constructor(options: AppCoreOptions, loaded: { snapshot: AppSnapshot; prefs: ObserverPreferences; stateRevision: number; settingsRevision: number; notes: LittleNotesService; messages: readonly string[]; recovered: boolean }) {
     this.page = loaded.snapshot.taskPage
     this.history = new HistoryObserver()
     this.history.load(loaded.snapshot.history)
@@ -54,31 +54,40 @@ export class AppCore {
     this.observers = new ObserverRegistry(this.bus, this.service, this.history, this.counter, this.achievements, loaded.prefs,
       (preferences) => { this.settingsRepository.enqueue(preferences) })
     this.startupMessages = Object.freeze([...loaded.messages])
-    this.storagePersisted = loaded.storagePersisted
-    this.shouldRemindBackup = loaded.storagePersisted === false
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const onPageHide = () => { void this.flush() }
       const onVisibility = () => { if (document.visibilityState === 'hidden') void this.flush() }
       window.addEventListener('pagehide', onPageHide)
       document.addEventListener('visibilitychange', onVisibility)
     }
-    if (loaded.recovered) this.saveQueue.publish()
+    // A regravação da recuperação é do app, não da pessoa: só depois dela uma gravação de estado conta.
+    const watchState = () => { this.saveQueue.onError(error => { if (!error) this.userSaved() }) }
+    if (loaded.recovered) { this.saveQueue.publish(); void this.saveQueue.flush().then(watchState) } else watchState()
+    this.settingsRepository.onError(error => { if (!error) this.userSaved() })
   }
+
+  /** Resposta ao pedido de armazenamento persistente; indefinido antes da primeira gravação ou sem resposta. */
+  get storagePersisted(): boolean | undefined { return this.persisted }
+  get shouldRemindBackup(): boolean { return this.persisted === false }
+
+  /** Chamado depois de uma gravação da pessoa que deu certo: pede persistência uma vez, sem que nada espere. */
+  userSaved(): void { this.persistence ??= requestPersistence().then(answer => { this.persisted = answer }) }
 
   static async open(options: AppCoreOptions): Promise<AppCore> {
     const database = options.database ?? new MemoryDatabase()
     const repository = new DocumentRepository(database, () => options.clock.instant())
-    const storagePersisted = await requestPersistence()
     const loadedState = await repository.load('state', decodeState, emptySnapshot())
     const loadedSettings = await repository.load('settings', decodeSettings, ObserverPreferences.allEnabled())
     const notesRepository = new NotesDocumentRepository(database, options.clock)
     const notes = await LittleNotesService.open(notesRepository, options.ids)
-    return new AppCore({ ...options, database }, {
+    const app = new AppCore({ ...options, database }, {
       snapshot: loadedState.value, prefs: loadedSettings.value, stateRevision: loadedState.revision,
       settingsRevision: loadedSettings.revision, notes,
       messages: [loadedState.warning, loadedSettings.warning, ...notes.startupMessages()].filter((message): message is string => Boolean(message)),
-      recovered: loadedState.recovered ?? false, storagePersisted,
+      recovered: loadedState.recovered ?? false,
     })
+    notesRepository.onSaved = () => { app.userSaved() }
+    return app
   }
 
   get taskPage(): number { return this.page }
@@ -134,6 +143,7 @@ class AppSettingsRepository {
 }
 
 class NotesDocumentRepository {
+  onSaved: () => void = () => {}
   private revision = 0
   private readonly documents: DocumentRepository
   private readonly database: DatabasePort
@@ -145,6 +155,7 @@ class NotesDocumentRepository {
   }
   async save(notes: readonly { readonly id: string; readonly text: string }[]): Promise<number> {
     this.revision = await this.database.put('notes', encodeNotes(notes), this.revision || null)
+    this.onSaved()
     return this.revision
   }
 }
@@ -152,7 +163,7 @@ class NotesDocumentRepository {
 /** Espera máxima pela resposta de persist(): no Firefox ela só vem quando a pessoa responde ao pedido de permissão. */
 const PERSIST_WAIT_MILLIS = 500
 
-/** Pede armazenamento persistente sem deixar a abertura parada: sem resposta a tempo, fica indefinido. */
+/** Pede armazenamento persistente: sem resposta a tempo, fica indefinido. */
 async function requestPersistence(): Promise<boolean | undefined> {
   if (typeof navigator === 'undefined') return undefined
   try {

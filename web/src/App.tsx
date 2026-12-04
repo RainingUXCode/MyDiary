@@ -23,7 +23,7 @@ function openApp(): Promise<Opened> {
     const database = new IndexedDbDatabase(), clock = new SystemClock()
     const app = await AppCore.open({ database, ids: new BrowserIdGenerator(), clock })
     // O player é opcional: se falhar, o caderno funciona sem som.
-    const audio = await openAudio(database, () => clock.instant()).catch((error: unknown) => { console.warn('áudio indisponível', error); return undefined })
+    const audio = await openAudio(database, () => clock.instant(), () => app.userSaved()).catch((error: unknown) => { console.warn('áudio indisponível', error); return undefined })
     // MainWindow.showStartupMessages: avisos da partida num diálogo.
     const messages = [...app.startupMessages, ...audio?.startupMessages ?? []]
     if (messages.length) window.alert(messages.join('\n\n'))

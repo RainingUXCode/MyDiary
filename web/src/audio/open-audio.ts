@@ -19,12 +19,12 @@ async function readIndex(): Promise<string> {
 }
 
 /** Abre player e efeitos a partir do que está guardado; a playlist volta sem tocar. */
-export async function openAudio(database: DatabasePort & TrackStorePort, now: () => string): Promise<AppAudio> {
+export async function openAudio(database: DatabasePort & TrackStorePort, now: () => string, onUserSave: () => void): Promise<AppAudio> {
   const playlist = new MusicRepository(database, now), settings = new SfxRepository(database, now)
   const loaded = await playlist.load(), preferences = await settings.load()
   const data = await seedIfNeeded(loaded, playlist, readIndex)
   const backend = await BrowserMusicBackend.open(database)
-  const music = new MusicPlayer(backend, playlist, backend.files, data)
-  const sfx = new SfxService(new BrowserSfx(), settings, preferences.preferences)
+  const music = new MusicPlayer(backend, { save: value => playlist.save(value).then(onUserSave) }, backend.files, data)
+  const sfx = new SfxService(new BrowserSfx(), { save: value => settings.save(value).then(onUserSave) }, preferences.preferences)
   return { music, sfx, startupMessages: [preferences.warning, loaded.warning].filter(Boolean) }
 }

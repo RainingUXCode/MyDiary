@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppCore } from './app-core'
 import { TestClock, TestIds } from '../test-support'
 import { MemoryDatabase, type DatabasePort, type DatabaseTransaction } from '../persistence/database'
@@ -30,13 +30,70 @@ class FailingDatabase implements DatabasePort {
 }
 
 describe('AppCorePersistence', () => {
-  it('abre mesmo com o pedido de armazenamento persistente sem resposta (Firefox)', async () => {
-    vi.stubGlobal('navigator', { storage: { persist: () => new Promise<boolean>(() => {}) } })
-    try {
+  describe('armazenamento persistente', () => {
+    afterEach(() => { vi.unstubAllGlobals() })
+    const stub = (answer: () => Promise<boolean>) => {
+      const persist = vi.fn(answer)
+      vi.stubGlobal('navigator', { storage: { persist } })
+      return persist
+    }
+
+    it('não é pedido na abertura, só depois da primeira gravação, e uma vez', async () => {
+      const persist = stub(async () => true)
       const app = await open(new MemoryDatabase())
+      await app.flush()
+      expect(persist).not.toHaveBeenCalled()
+      app.service.createTask('Primeira'); await app.flush()
+      app.service.createTask('Segunda'); await app.flush()
+      expect(persist).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => { expect(app.storagePersisted).toBe(true) })
+      expect(app.shouldRemindBackup).toBe(false)
+    })
+
+    it.each<[string, (app: AppCore) => unknown]>([
+      ['bilhete', app => app.notes.add('Bilhete')],
+      ['preferência de observador', app => app.setObserverEnabled('COUNTER', false)],
+    ])('a primeira gravação pode ser de %s', async (_name, write) => {
+      const persist = stub(async () => false)
+      const app = await open(new MemoryDatabase())
+      await write(app); await app.flush()
+      expect(persist).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => { expect(app.shouldRemindBackup).toBe(true) })
+    })
+
+    it('gravação recusada por conflito não pede', async () => {
+      const database = new MemoryDatabase()
+      const stale = await open(database), other = await open(database)
+      other.service.createTask('Na frente'); await other.flush()
+      const persist = stub(async () => true)
+      stale.service.createTask('Atrasada'); await stale.flush()
+      expect(stale.lastSaveError()?.message).toBe('dados alterados em outra aba')
+      expect(persist).not.toHaveBeenCalled()
+    })
+
+    it('a regravação da recuperação na abertura não conta como gravação da pessoa', async () => {
+      const database = new MemoryDatabase()
+      const first = await open(database)
+      first.service.createTask('Um'); await first.flush()
+      first.service.createTask('Dois'); await first.flush()
+      await database.transaction(async tx => { tx.put('state', { revision: (await tx.get('state'))!.revision, document: 'lixo' }) })
+      const persist = stub(async () => true)
+      const app = await open(database)
+      await app.flush(); await new Promise(resolve => setTimeout(resolve, 0))
+      expect(persist).not.toHaveBeenCalled()
+      app.service.createTask('Três'); await app.flush()
+      expect(persist).toHaveBeenCalledTimes(1)
+    })
+
+    it('sem resposta (Firefox) não segura a gravação e fica indefinido', async () => {
+      const persist = stub(() => new Promise<boolean>(() => {}))
+      const app = await open(new MemoryDatabase())
+      app.service.createTask('Gravada'); await app.flush()
+      expect(persist).toHaveBeenCalledTimes(1)
+      await new Promise(resolve => setTimeout(resolve, 600))
       expect(app.storagePersisted).toBeUndefined()
       expect(app.shouldRemindBackup).toBe(false)
-    } finally { vi.unstubAllGlobals() }
+    })
   })
   it('starts fresh without creating a state record', async () => {
     const db = new MemoryDatabase(); const app = await open(db)

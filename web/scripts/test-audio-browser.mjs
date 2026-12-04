@@ -53,6 +53,14 @@ function observeAudio() {
   }
 }
 
+/** Conta os pedidos de armazenamento persistente sem mudar a resposta do navegador. */
+function countPersist() {
+  window.__persist = 0
+  // No protótipo: o WebKit pode recriar o objeto navigator.storage e perder uma propriedade posta nele.
+  const prototype = window.StorageManager?.prototype, original = prototype?.persist
+  if (original) prototype.persist = function () { window.__persist++; return original.call(this) }
+}
+
 try {
   await server.listen()
   const { Layout } = await server.ssrLoadModule('/src/ui/layout.ts')
@@ -234,6 +242,20 @@ try {
   await click(hit.audioPlusRect(hit.CONTROL_ROW), other); await other.waitForTimeout(400)
   equal(await notice(other), 'Não foi possível salvar a playlist.', 'conflito no rodapé')
   equal(await music(), saved, 'a aba atrasada não sobrescreve')
+
+  // Persistência: semear a playlist na abertura não pede; a primeira mudança de volume pede, uma vez.
+  const quiet = await launch('profile-persist')
+  await quiet.addInitScript(countPersist)
+  const fresh = await open(quiet)
+  const persistCalls = () => fresh.evaluate(() => window.__persist)
+  await fresh.waitForTimeout(300)
+  equal(await persistCalls(), 0, 'nenhum pedido de persistência ao semear a playlist')
+  await click(Layout.newBadge, fresh)
+  await click(hit.audioMinusRect(hit.CONTROL_ROW), fresh); await fresh.waitForTimeout(300)
+  equal(await persistCalls(), 1, 'pedido depois de mudar o volume')
+  await click(hit.audioMinusRect(hit.CONTROL_ROW), fresh); await fresh.waitForTimeout(300)
+  equal(await persistCalls(), 1, 'um pedido por abertura')
+  await fresh.close()
 
   // Banco da versão 1 (sem as músicas): sobe para a 2 sem perder nada.
   await click(Layout.newBadge) // fecha a playlist

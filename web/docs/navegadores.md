@@ -19,7 +19,8 @@ node tests/visual/text-browsers.mjs chromium=tests/visual/reports/etapa4 firefox
 | Cenário | Chromium | Firefox | WebKit |
 | --- | --- | --- | --- |
 | Persistência: gravar, recarregar, importar (recusa sem confirmação, inválido, abortado), estado corrompido | ok | ok | ok |
-| Duas abas, tarefas e bilhetes, nos dois sentidos | ok | ok | ok |
+| Duas abas, tarefas e bilhetes, nos dois sentidos, com o aviso no rodapé | ok | ok | ok |
+| Armazenamento persistente pedido só depois da primeira gravação | ok | ok | ok |
 | Interação (13 estados parcial = inteiro) | ok | ok (depois da correção 1) | ok (depois da correção 2) |
 | Nada soa antes de um gesto; volumes de música e efeitos separados | ok | ok | volumes guardados; efeitos não verificáveis |
 | Música acrescentada: guardar e tocar a cópia | ok | ok | guarda; tocar não verificável |
@@ -34,7 +35,8 @@ de tinta desse texto no rodapé coincide com a do Java. A caixa do Chromium e do
 ## Corrigido (nada muda no Chromium)
 
 1. **Firefox: o app não abria.** `navigator.storage.persist()` fica pendente até a pessoa responder ao pedido de
-   permissão, e a abertura esperava por ele. Agora espera no máximo 500 ms (teste em `app-core-persistence.test.ts`).
+   permissão, e a abertura esperava por ele. Agora o pedido só é feito depois da primeira gravação da pessoa, sem que
+   nada espere (testes em `app-core-persistence.test.ts`).
 2. **WebKit sem `OffscreenCanvas` (também Safari anterior ao 16.4): a tela não desenhava.** Canvas fora da página como
    reserva (`src/ui/new-canvas.ts`).
 3. **WebKit no Windows: o ✔ do rodapé saía como emoji colorido** e empurrava o texto. Fonte de símbolos na lista só para
@@ -48,9 +50,9 @@ Nenhuma conhecida depois das correções.
 
 ### Importante
 
-- Todos os motores: o rodapé não mostra “dados alterados em outra aba”. A causa fica em `lastSaveError()` (conferida para
-  tarefas e bilhetes); a tela diz “Falha ao salvar: …” ou “Falha ao salvar os bilhetes: …”, sem citar a outra aba nem
-  pedir para recarregar. Mudar o texto é decisão de produto.
+- Todos os motores: conflito entre abas em preferências dos observadores, efeitos sonoros e playlist continua com o
+  texto genérico de falha ao salvar; o aviso “Dados alterados em outra aba. Recarregue a página.” vale para tarefas e
+  bilhetes.
 - Todos os motores: backup e importação existem só no núcleo (`BackupService`); não há tela para usá-los.
 - Safari real (macOS e iOS) não testado: efeitos sonoros, tocar música acrescentada, música offline, a regra de primeiro
   gesto e o ✔.
@@ -58,8 +60,8 @@ Nenhuma conhecida depois das correções.
 
 ### Refinamento
 
-- Firefox: o pedido de armazenamento persistente aparece na abertura, e enquanto não há resposta cada abertura espera
-  500 ms. Pedir depois de um gesto evitaria as duas coisas.
+- Firefox: o pedido de armazenamento persistente aparece depois da primeira gravação de cada abertura enquanto não for
+  respondido. Nada espera por ele; sem resposta em 500 ms o resultado fica indefinido.
 - Firefox e WebKit, 1920×1080: o texto do rodapé depois do ✔ fica cerca de 2 px à direita (o ✔ da fonte do sistema é mais
   largo); erro médio da região 0,9 → 5,9.
 - Firefox, 1920×1080: linhas de tarefa, histórico e cartões 0,4–0,7 nível acima do Chromium (máx. 22), por antisserrilhado

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { AppCore } from '../../application/app-core'
 import { SequenceIdGenerator, FixedClock } from '../../application/ports'
 import { MemoryDatabase } from '../../persistence/database'
+import { normalizePersistenceError } from '../../persistence/errors'
 import { TextInput } from '../widget/text-input'
 import { action, NEW_NOTE_ID } from '../widget/ui-action'
 import { AppController, NOTICE_MILLIS } from './app-controller'
 
 /* Casos portados de AppControllerIntegrationTest, TaskPaginationTest, HistoryScrollTest e EndToEndTest (sem áudio e efeitos). */
+
+const CONFLICT = 'Dados alterados em outra aba. Recarregue a página.'
 
 const ids = () => new SequenceIdGenerator(Array.from({ length: 200 }, (_v, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`))
 
@@ -155,6 +158,31 @@ describe('controlador', () => {
     expect(again.footerMessage).toContain('Concluída: Tarefa 7')
   })
 
+  it('conflito só nas tarefas também pede para recarregar', async () => {
+    const database = new MemoryDatabase()
+    const a = await start(database), b = await start(database, ids())
+    a.create('Da primeira aba')
+    await a.settle()
+    b.create('Da segunda aba')
+    await b.settle()
+    expect(b.controller.model().feedback).toMatchObject({ notice: CONFLICT, warning: true })
+  })
+
+  it.each([
+    ['cota cheia', new DOMException('cheio', 'QuotaExceededError')],
+    ['banco indisponível', new Error('fechado')],
+  ])('%s continua com o texto de falha ao salvar', async (_name, failure) => {
+    const database = new MemoryDatabase()
+    const h = await start(database)
+    database.put = () => Promise.reject(normalizePersistenceError(failure))
+    h.controller.handle(action('NOTE_ADD')); h.noteInput.setText('não grava'); h.controller.handle(action('NOTE_SUBMIT'))
+    await h.settle()
+    expect(h.controller.model().feedback.notice).toBe('Falha ao salvar os bilhetes: a mudança ainda não está no disco')
+    h.create('Também não')
+    await h.settle()
+    expect(h.controller.model().feedback.notice).toBe('Falha ao salvar: as alterações ainda não estão no disco')
+  })
+
   it('conflito entre abas: estado e bilhetes recusados aparecem no rodapé, sem sobrescrever', async () => {
     const database = new MemoryDatabase()
     const a = await start(database), b = await start(database, ids())
@@ -163,11 +191,11 @@ describe('controlador', () => {
     await a.settle()
     b.controller.handle(action('NOTE_ADD')); b.noteInput.setText('da segunda'); b.controller.handle(action('NOTE_SUBMIT'))
     await b.settle()
-    expect(b.controller.model().feedback).toMatchObject({ notice: 'Falha ao salvar os bilhetes: a mudança ainda não está no disco', warning: true })
+    expect(b.controller.model().feedback).toMatchObject({ notice: CONFLICT, warning: true })
     expect(b.controller.model().littleNotes.editingId).toBe(NEW_NOTE_ID)
     b.create('Da segunda aba')
     await b.settle()
-    expect(b.controller.model().feedback.notice).toBe('Falha ao salvar: as alterações ainda não estão no disco')
+    expect(b.controller.model().feedback.notice).toBe(CONFLICT)
     const saved = (await start(database)).controller.model()
     expect(saved.tasks.map(t => t.title)).toEqual(['Da primeira aba'])
     expect(saved.littleNotes.items.map(n => n.text)).toEqual(['da primeira'])

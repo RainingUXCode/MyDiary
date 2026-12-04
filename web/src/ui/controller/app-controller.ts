@@ -5,7 +5,7 @@ import { AchievementProgress } from '../../domain/achievement-progress'
 import type { MilestoneUnlocked } from '../../domain/events'
 import { BoardFullError } from '../../domain/model'
 import { MAX_TASKS } from '../../domain/task-board'
-import { PersistenceError } from '../../persistence/errors'
+import { PersistenceError, RevisionConflictError } from '../../persistence/errors'
 import { silentEffects, type SfxEffect, type SoundEffects } from '../../sfx/sfx-service'
 import { ignoringFailure, noEffects, type EffectSink } from '../anim/effect-layer'
 import { NO_PLAYER, type PanelMode, type ScreenModel } from '../screen-model'
@@ -18,6 +18,8 @@ import { assembleScreen, pageCount, TASKS_PER_PAGE } from './screen-assembler'
 /** Tempo que um aviso fica no rodapé. */
 export const NOTICE_MILLIS = 4000
 const HISTORY_ROWS = 6
+/** Tarefas ou bilhetes recusados porque outra aba gravou antes: tentar de novo nesta não adianta. */
+export const CONFLICT_MESSAGE = 'Dados alterados em outra aba. Recarregue a página.'
 export const NEW_VERSION_MESSAGE = 'Nova versão pronta: feche e abra o MyDiary'
 
 export interface ControllerOptions {
@@ -228,6 +230,8 @@ export class AppController {
   }
 
   private saveFailureText(): string {
+    if ((this.stateSaveFailing && this.app.lastSaveError() instanceof RevisionConflictError)
+      || (this.notesSaveFailing && this.app.notes.lastSaveError() instanceof RevisionConflictError)) return CONFLICT_MESSAGE
     if (this.sfxSaveFailing && !this.stateSaveFailing && !this.settingsSaveFailing) {
       return 'Falha ao salvar os efeitos sonoros: a mudança ainda não está no disco'
     }
