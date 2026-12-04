@@ -23,3 +23,6 @@ Máximo de pixels diferentes entre o quadro parcial e o inteiro, 1397×742 em DP
 | conclusão, outras linhas | 192 / 373 / 200 | 8–28 / 25–125 / 20–47 |
 | exclusão | 192 / 373 / 200 | 192 / 373 / 200 |
 | vários ao mesmo tempo | 192 / 373 / 200 | 446 / 813 / 478 |
+
+Depois: o gerador da Etapa 4 foi consertado e os relatórios dela regerados ([regeneracao.md](../etapa4/regeneracao.md));
+a causa do antisserrilhado está em [etapa7-plan.md](../../../../docs/etapa7-plan.md).

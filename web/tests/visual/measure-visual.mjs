@@ -352,7 +352,8 @@ try {
   const dpr2Page = await dpr2Context.newPage()
   await dpr2Page.goto('http://127.0.0.1:4188/')
   await dpr2Page.waitForFunction(() => document.querySelector('canvas')?.dataset.ready === 'true')
-  const dpr2 = await dpr2Page.locator('canvas').evaluate(canvas => ({ backingWidth: canvas.width, backingHeight: canvas.height, cssWidth: canvas.clientWidth, cssHeight: canvas.clientHeight }))
+  // O app tem dois canvas desde a Etapa 7: o do caderno e o das comemorações, por cima.
+  const dpr2 = await dpr2Page.locator('canvas:not(.canvas-overlay)').evaluate(canvas => ({ backingWidth: canvas.width, backingHeight: canvas.height, cssWidth: canvas.clientWidth, cssHeight: canvas.clientHeight }))
   await dpr2Context.close()
   if (dpr2.backingWidth !== 3840 || dpr2.backingHeight !== 2160) throw new Error(`backing store DPR 2 incorreto: ${JSON.stringify(dpr2)}`)
 

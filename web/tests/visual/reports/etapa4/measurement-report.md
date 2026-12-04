@@ -1,7 +1,8 @@
 # Medição visual da Etapa 4 — rodada 5: texto com Path2D, botão “+” e cantos dos painéis
 
 Medição somente informativa: nada reprova e nenhum limite visual foi definido. “Antes” é o commit df78f5e
-([pre-path2d/](pre-path2d/measurements.json)).
+([pre-path2d/](pre-path2d/measurements.json)). “Depois” é a árvore atual: o que mudou desde os números aceitos em
+2f24de8, e por quê, está em [regeneracao.md](regeneracao.md).
 
 - SO: Windows_NT 10.0.22631 x64; Chromium 159.0.8154.6; DPR 1; 1397×742 e 1920×1080.
 
@@ -13,8 +14,8 @@ Os 502 caracteres do cmap coincidem comando a comando com `GlyphVector.getOutlin
 
 ### Fidelidade
 
-Média das 332 regiões com texto (doze quadros): 16× **1.315**, Path2D **1.799**;
-106 regiões pioram mais de 0,5 nível e 0 melhoram.
+Média das 332 regiões com texto (doze quadros): 16× **1.315**, Path2D **1.724**;
+106 regiões pioram mais de 0,5 nível e 16 melhoram.
 
 | Tamanho | Rótulo (tasks-notes-max) | Erro 16× | Erro Path2D |
 |---|---|---:|---:|
@@ -94,24 +95,24 @@ Medido em headless; o comportamento do compositor numa janela real não foi veri
 | 2 | Painel Resumo (cantos) | 1397x742 | 6 | 2.37 | 0.73 | idem |
 | 2 | Painel Resumo (cantos) | 1920x1080 | 6 | 2.43 | 0.89 | idem |
 
-Regiões com texto: média 1.315 → 1.799; sem texto: 3.532 → 3.128.
+Regiões com texto: média 1.315 → 1.724; sem texto: 3.532 → 2.953.
 
 ## Resíduo fora das regiões catalogadas
 
 | Estado/tamanho | Área fora das regiões | Erro médio/canal antes → depois | Parcela do erro do quadro | Pixels >16 | Pixels >48 | Máx. | Agrupamentos |
 |---|---|---:|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | 32.64% | 0.197 → 0.105 | 2.58% | 1220 | 0 | 27 | 0 |
-| tasks-notes-max 1920x1080 | 36.52% | 1.184 → 1.081 | 25.99% | 1256 | 0 | 44 | 0 |
-| observers-notes-max 1397x742 | 32.83% | 0.200 → 0.105 | 2.93% | 1220 | 0 | 27 | 0 |
-| observers-notes-max 1920x1080 | 36.70% | 1.184 → 1.079 | 26.74% | 1256 | 0 | 44 | 0 |
-| history-notes-max 1397x742 | 32.88% | 0.200 → 0.104 | 2.82% | 1220 | 0 | 27 | 0 |
-| history-notes-max 1920x1080 | 36.75% | 1.184 → 1.078 | 27.06% | 1256 | 0 | 44 | 0 |
-| tasks-six 1397x742 | 32.64% | 0.197 → 0.105 | 2.73% | 1220 | 0 | 27 | 0 |
-| tasks-six 1920x1080 | 36.52% | 1.184 → 1.081 | 26.59% | 1256 | 0 | 44 | 0 |
-| observers-one-off 1397x742 | 32.83% | 0.200 → 0.105 | 2.93% | 1220 | 0 | 27 | 0 |
-| observers-one-off 1920x1080 | 36.70% | 1.184 → 1.079 | 27.13% | 1256 | 0 | 44 | 0 |
-| notes-partial 1397x742 | 32.64% | 0.197 → 0.105 | 2.62% | 1220 | 0 | 27 | 0 |
-| notes-partial 1920x1080 | 36.52% | 1.184 → 1.081 | 26.71% | 1256 | 0 | 44 | 0 |
+| tasks-notes-max 1397x742 | 32.64% | 0.197 → 0.105 | 2.84% | 1220 | 0 | 27 | 0 |
+| tasks-notes-max 1920x1080 | 36.52% | 1.184 → 1.081 | 26.80% | 1256 | 0 | 44 | 0 |
+| observers-notes-max 1397x742 | 32.83% | 0.200 → 0.105 | 3.05% | 1220 | 0 | 27 | 0 |
+| observers-notes-max 1920x1080 | 36.70% | 1.184 → 1.079 | 27.59% | 1256 | 0 | 44 | 0 |
+| history-notes-max 1397x742 | 32.88% | 0.200 → 0.104 | 2.93% | 1220 | 0 | 27 | 0 |
+| history-notes-max 1920x1080 | 36.75% | 1.184 → 1.078 | 27.93% | 1256 | 0 | 44 | 0 |
+| tasks-six 1397x742 | 32.64% | 0.197 → 0.105 | 2.83% | 1220 | 0 | 27 | 0 |
+| tasks-six 1920x1080 | 36.52% | 1.184 → 1.081 | 27.43% | 1256 | 0 | 44 | 0 |
+| observers-one-off 1397x742 | 32.83% | 0.200 → 0.105 | 3.05% | 1220 | 0 | 27 | 0 |
+| observers-one-off 1920x1080 | 36.70% | 1.184 → 1.079 | 28.01% | 1256 | 0 | 44 | 0 |
+| notes-partial 1397x742 | 32.64% | 0.197 → 0.105 | 2.87% | 1220 | 0 | 27 | 0 |
+| notes-partial 1920x1080 | 36.52% | 1.184 → 1.081 | 27.30% | 1256 | 0 | 44 | 0 |
 
 Agrupamentos: pixels com |Δ| > 48 (a faixa “>48” já relatada), ligados a até 2 px. Recortes 3× (Java | Web | diff) dos maiores:
 
@@ -121,7 +122,7 @@ Agrupamentos: pixels com |Δ| > 48 (a faixa “>48” já relatada), ligados a a
 - [residual-base-04-3x.png](residual-base-04-3x.png) — tasks-notes-max 1920x1080 · summary-panel, 1 px
 - [residual-base-05-3x.png](residual-base-05-3x.png) — tasks-notes-max 1920x1080 · summary-panel, 1 px
 
-### Divergências vistas no código e nos compostos (não corrigidas: fora do pedido)
+### Divergências registradas na rodada 5 (as três foram corrigidas na Etapa 5)
 
 - “espaço livre” (já existia antes desta rodada; erro ~4,4–4,7 na região, máx. 149): do “p” em diante o texto fica 1 px fora. O Java dá avanço 11 ao “s” em 21,6 pt (linear 10,4976); a web arredonda para 10. Causa provável, não verificada na sonda completa: o Java quantiza o avanço em 26.6 (10,5) antes de arredondar ao pixel.
 - Cartões dos bilhetes: o Java usa arco 7 (raio 3,5); a web passa 7 como raio.
@@ -354,18 +355,18 @@ Textos que ainda passam de 1 px em alguma borda:
 
 | Estado/tamanho | Erro médio/canal | Pixels iguais | Pixels com Δ = 1 | Pixels com Δ ≥ 2 | Erro médio se Δ = 1 fosse 0 | Parcela do erro vinda de Δ = 1 |
 |---|---|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | 1.334 | 66.40% | 21.53% | 12.07% | 1.119 | 16.14% |
-| tasks-notes-max 1920x1080 | 1.519 | 41.30% | 42.85% | 15.85% | 1.090 | 28.21% |
-| observers-notes-max 1397x742 | 1.173 | 67.69% | 21.66% | 10.65% | 0.957 | 18.46% |
-| observers-notes-max 1920x1080 | 1.481 | 42.19% | 42.49% | 15.32% | 1.056 | 28.69% |
-| history-notes-max 1397x742 | 1.219 | 67.87% | 21.42% | 10.72% | 1.005 | 17.57% |
-| history-notes-max 1920x1080 | 1.464 | 42.65% | 42.59% | 14.76% | 1.038 | 29.09% |
-| tasks-six 1397x742 | 1.260 | 67.43% | 20.39% | 12.18% | 1.056 | 16.19% |
-| tasks-six 1920x1080 | 1.485 | 42.98% | 40.77% | 16.25% | 1.077 | 27.46% |
-| observers-one-off 1397x742 | 1.174 | 67.76% | 21.58% | 10.67% | 0.958 | 18.38% |
-| observers-one-off 1920x1080 | 1.460 | 42.24% | 42.43% | 15.33% | 1.035 | 29.07% |
-| notes-partial 1397x742 | 1.309 | 66.06% | 22.10% | 11.84% | 1.089 | 16.87% |
-| notes-partial 1920x1080 | 1.478 | 40.93% | 43.41% | 15.66% | 1.044 | 29.37% |
+| tasks-notes-max 1397x742 | 1.208 | 66.65% | 21.59% | 11.75% | 0.992 | 17.88% |
+| tasks-notes-max 1920x1080 | 1.473 | 41.42% | 42.94% | 15.64% | 1.043 | 29.16% |
+| observers-notes-max 1397x742 | 1.127 | 67.92% | 21.68% | 10.40% | 0.910 | 19.24% |
+| observers-notes-max 1920x1080 | 1.435 | 42.30% | 42.59% | 15.11% | 1.009 | 29.68% |
+| history-notes-max 1397x742 | 1.173 | 68.09% | 21.44% | 10.47% | 0.958 | 18.28% |
+| history-notes-max 1920x1080 | 1.419 | 42.76% | 42.69% | 14.55% | 0.992 | 30.09% |
+| tasks-six 1397x742 | 1.214 | 67.65% | 20.42% | 11.93% | 1.009 | 16.83% |
+| tasks-six 1920x1080 | 1.439 | 43.10% | 40.87% | 16.04% | 1.030 | 28.40% |
+| observers-one-off 1397x742 | 1.128 | 67.98% | 21.60% | 10.42% | 0.912 | 19.16% |
+| observers-one-off 1920x1080 | 1.414 | 42.35% | 42.53% | 15.11% | 0.988 | 30.08% |
+| notes-partial 1397x742 | 1.199 | 66.31% | 22.16% | 11.53% | 0.977 | 18.49% |
+| notes-partial 1920x1080 | 1.446 | 41.03% | 43.52% | 15.45% | 1.011 | 30.10% |
 
 Moldura (`frame-top-strip`, tasks-six 1397×742):
 
@@ -398,42 +399,45 @@ Moldura (`frame-top-strip`, tasks-six 1397×742):
 | 17 | tasks-six 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
 | 18 | observers-one-off 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
 | 19 | notes-partial 1397x742 | player-next | sem texto | 7.159 → 7.159 | 32 | 60 | 16.84% | 0.59% | 88.28% |
-| 20 | tasks-notes-max 1397x742 | note-2-card | sem texto | 7.084 → 7.084 | 24 | 184 | 8.62% | 3.22% | 55.02% |
-| 21 | observers-notes-max 1397x742 | note-2-card | sem texto | 7.084 → 7.084 | 24 | 184 | 8.62% | 3.22% | 55.02% |
-| 22 | history-notes-max 1397x742 | note-2-card | sem texto | 7.084 → 7.084 | 24 | 184 | 8.62% | 3.22% | 55.02% |
-| 23 | tasks-six 1397x742 | note-2-card | sem texto | 7.084 → 7.084 | 24 | 184 | 8.62% | 3.22% | 55.02% |
-| 24 | observers-one-off 1397x742 | note-2-card | sem texto | 7.084 → 7.084 | 24 | 184 | 8.62% | 3.22% | 55.02% |
-| 25 | history-notes-max 1397x742 | history-4-pill | sem texto | 6.267 → 6.267 | 20 | 20 | 28.49% | 0.00% | 56.10% |
+| 20 | history-notes-max 1397x742 | history-4-pill | sem texto | 6.267 → 6.267 | 20 | 20 | 28.49% | 0.00% | 56.10% |
+| 21 | tasks-notes-max 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
+| 22 | observers-notes-max 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
+| 23 | history-notes-max 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
+| 24 | tasks-six 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
+| 25 | observers-one-off 1920x1080 | input-field-sprite | sem texto | 5.746 → 5.746 | 19 | 43 | 9.79% | 0.00% | 90.03% |
 
 ## Distribuições (regiões sem sobreposição)
 
 | Tamanho | Tipo | Regiões | Mín. antes → depois | Mediana | p95 | Máx. |
 |---|---|---:|---:|---:|---:|---:|
-| 1397x742 | sem texto | 283 | 0.012 → 0.012 | 3.388 → 3.319 | 7.159 → 7.159 | 89.810 → 7.676 |
-| 1397x742 | com texto | 166 | 0.333 → 0.712 | 1.264 → 1.901 | 3.350 → 3.815 | 4.995 → 5.743 |
-| 1920x1080 | sem texto | 283 | 0.083 → 0.083 | 2.822 → 2.820 | 5.297 → 5.297 | 91.556 → 6.161 |
+| 1397x742 | sem texto | 283 | 0.012 → 0.012 | 3.388 → 3.205 | 7.159 → 7.159 | 89.810 → 7.676 |
+| 1397x742 | com texto | 166 | 0.333 → 0.712 | 1.264 → 1.769 | 3.350 → 3.544 | 4.995 → 5.743 |
+| 1920x1080 | sem texto | 283 | 0.083 → 0.083 | 2.822 → 2.393 | 5.297 → 5.248 | 91.556 → 5.746 |
 | 1920x1080 | com texto | 166 | 0.274 → 0.485 | 0.915 → 1.368 | 2.305 → 2.636 | 3.093 → 3.634 |
 
 ## Total por quadro
 
 | Estado/tamanho | Erro médio/canal antes | depois | p95 antes | depois | Pixels >16 antes | depois | Pixels >48 antes | depois | Diferença estrita antes | depois |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| tasks-notes-max 1397x742 | 1.531 | 1.334 | 7 | 7 | 1.78% | 1.81% | 0.27% | 0.11% | 33.86% | 33.60% |
-| tasks-notes-max 1920x1080 | 1.718 | 1.519 | 7 | 7 | 1.14% | 1.15% | 0.19% | 0.05% | 58.93% | 58.70% |
-| observers-notes-max 1397x742 | 1.371 | 1.173 | 6 | 7 | 1.63% | 1.67% | 0.20% | 0.04% | 32.58% | 32.31% |
-| observers-notes-max 1920x1080 | 1.684 | 1.481 | 7 | 7 | 1.09% | 1.09% | 0.19% | 0.05% | 58.05% | 57.81% |
-| history-notes-max 1397x742 | 1.401 | 1.219 | 7 | 7 | 1.68% | 1.78% | 0.20% | 0.04% | 32.40% | 32.13% |
-| history-notes-max 1920x1080 | 1.660 | 1.464 | 7 | 7 | 1.13% | 1.17% | 0.19% | 0.05% | 57.60% | 57.35% |
-| tasks-six 1397x742 | 1.452 | 1.260 | 7 | 8 | 1.64% | 1.68% | 0.20% | 0.04% | 32.84% | 32.57% |
-| tasks-six 1920x1080 | 1.683 | 1.485 | 7 | 7 | 1.06% | 1.07% | 0.17% | 0.04% | 57.24% | 57.02% |
-| observers-one-off 1397x742 | 1.372 | 1.174 | 6 | 7 | 1.63% | 1.67% | 0.20% | 0.04% | 32.52% | 32.24% |
-| observers-one-off 1920x1080 | 1.663 | 1.460 | 7 | 7 | 1.03% | 1.03% | 0.18% | 0.04% | 58.00% | 57.76% |
-| notes-partial 1397x742 | 1.599 | 1.309 | 7 | 7 | 1.81% | 1.76% | 0.32% | 0.10% | 34.24% | 33.94% |
-| notes-partial 1920x1080 | 1.768 | 1.478 | 7 | 7 | 1.11% | 1.05% | 0.22% | 0.03% | 59.35% | 59.07% |
+| tasks-notes-max 1397x742 | 1.531 | 1.208 | 7 | 7 | 1.78% | 1.63% | 0.27% | 0.02% | 33.86% | 33.35% |
+| tasks-notes-max 1920x1080 | 1.718 | 1.473 | 7 | 7 | 1.14% | 1.08% | 0.19% | 0.02% | 58.93% | 58.58% |
+| observers-notes-max 1397x742 | 1.371 | 1.127 | 6 | 6 | 1.63% | 1.61% | 0.20% | 0.01% | 32.58% | 32.08% |
+| observers-notes-max 1920x1080 | 1.684 | 1.435 | 7 | 7 | 1.09% | 1.03% | 0.19% | 0.02% | 58.05% | 57.70% |
+| history-notes-max 1397x742 | 1.401 | 1.173 | 7 | 7 | 1.68% | 1.72% | 0.20% | 0.01% | 32.40% | 31.91% |
+| history-notes-max 1920x1080 | 1.660 | 1.419 | 7 | 7 | 1.13% | 1.11% | 0.19% | 0.02% | 57.60% | 57.24% |
+| tasks-six 1397x742 | 1.452 | 1.214 | 7 | 7 | 1.64% | 1.62% | 0.20% | 0.02% | 32.84% | 32.35% |
+| tasks-six 1920x1080 | 1.683 | 1.439 | 7 | 7 | 1.06% | 1.01% | 0.17% | 0.01% | 57.24% | 56.90% |
+| observers-one-off 1397x742 | 1.372 | 1.128 | 6 | 6 | 1.63% | 1.61% | 0.20% | 0.02% | 32.52% | 32.02% |
+| observers-one-off 1920x1080 | 1.663 | 1.414 | 7 | 7 | 1.03% | 0.97% | 0.18% | 0.01% | 58.00% | 57.65% |
+| notes-partial 1397x742 | 1.599 | 1.199 | 7 | 7 | 1.81% | 1.61% | 0.32% | 0.02% | 34.24% | 33.69% |
+| notes-partial 1920x1080 | 1.768 | 1.446 | 7 | 7 | 1.11% | 1.00% | 0.22% | 0.01% | 59.35% | 58.97% |
 
-## Coalescência (sem mudança nesta rodada)
+## Coalescência
 
-100 eventos de resize em 20 quadros → 20 pinturas; quadro final idêntico byte a byte à captura limpa.
+A contagem é de preenchimentos do quadro inteiro no canvas visível. Desde o redesenho parcial (Etapa 5), pedidos sem
+mudança de tamanho nem de estado não repintam nada.
+
+100 eventos de resize em 20 quadros → 0 pinturas; quadro final idêntico byte a byte à captura limpa.
 
 ## Recortes por elemento (Java | Web | diff, 3×)
 

@@ -141,7 +141,8 @@ const composites = m.totals.map(t => `${t.state}-${t.viewport}`).map(k => `- [${
 const md = `# Medição visual da Etapa 4 — rodada 5: texto com Path2D, botão “+” e cantos dos painéis
 
 Medição somente informativa: nada reprova e nenhum limite visual foi definido. “Antes” é o commit df78f5e
-([pre-path2d/](pre-path2d/measurements.json)).
+([pre-path2d/](pre-path2d/measurements.json)). “Depois” é a árvore atual: o que mudou desde os números aceitos em
+2f24de8, e por quê, está em [regeneracao.md](regeneracao.md).
 
 - SO: ${env.os}; Chromium ${env.chromium}; DPR 1; 1397×742 e 1920×1080.
 
@@ -160,7 +161,7 @@ Agrupamentos: pixels com |Δ| > ${res.high} (a faixa “>48” já relatada), li
 
 ${residualCropList}
 
-### Divergências vistas no código e nos compostos (não corrigidas: fora do pedido)
+### Divergências registradas na rodada 5 (as três foram corrigidas na Etapa 5)
 
 - “espaço livre” (já existia antes desta rodada; erro ~4,4–4,7 na região, máx. 149): do “p” em diante o texto fica 1 px fora. O Java dá avanço 11 ao “s” em 21,6 pt (linear 10,4976); a web arredonda para 10. Causa provável, não verificada na sonda completa: o Java quantiza o avanço em 26.6 (10,5) antes de arredondar ao pixel.
 - Cartões dos bilhetes: o Java usa arco 7 (raio 3,5); a web passa 7 como raio.
@@ -214,7 +215,10 @@ ${distTable}
 
 ${totalsTable}
 
-## Coalescência (sem mudança nesta rodada)
+## Coalescência
+
+A contagem é de preenchimentos do quadro inteiro no canvas visível. Desde o redesenho parcial (Etapa 5), pedidos sem
+mudança de tamanho nem de estado não repintam nada.
 
 ${burst.requests} eventos de resize em ${burst.frames} quadros → ${burst.paints} pinturas; quadro final ${burst.differentBytes === 0 ? 'idêntico byte a byte' : `diferente em ${burst.differentBytes} bytes`} à captura limpa.
 

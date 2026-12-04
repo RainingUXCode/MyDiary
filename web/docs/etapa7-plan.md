@@ -126,3 +126,21 @@ Medição: [antes](../tests/visual/reports/etapa7/performance-antes.md), [depois
 - Primeira comemoração: o aquecimento reduziu o pior quadro frio da medalha e da máxima, mas a estrela continua em cerca de
   160 a 180 ms (4×), com casos isolados acima de 400. Os tamanhos dela mudam a cada quadro; aquecê-los exige mais do que
   esta rodada.
+
+## Antisserrilhado nos quadros intermediários (diagnóstico; não corrigido)
+
+Causa: o rasterizador do Chromium não produz a mesma cobertura para um caminho quando um recorte o atravessa. O recorte
+está em pixels inteiros; o que muda é o antisserrilhado de curvas e retas inclinadas cortadas por ele (aqui, os contornos
+do texto na borda superior: o título “Tarefas” e o texto do campo).
+
+- Reprodução mínima em Chromium 159, a mesma forma com e sem recorte: círculos, curvas, polígonos e traços inclinados
+  diferem (Δ até 84/255) a até cerca de 160 px da borda; imagem escalada não difere; retângulo, só em 1 de 153 posições (Δ 1).
+- No app (1397×742, DPR 1), nos redesenhos de uma região só, tirar apenas o recorte (mantendo a cópia da base) leva a
+  diferença dentro da região a 0 px em todos os quadros. Quadros com duas regiões não servem a esse controle.
+- Os pixels ficam na tela até algo redesenhá-los: por isso efeitos simultâneos somam mais (as bordas de recortes de quadros
+  anteriores continuam).
+- Assentado (200 ms depois), o quadro é refeito sem recortes: 0 bytes de diferença.
+
+Não há correção pequena: como a diferença não se limita a uma faixa junto à borda, aumentar a margem não a elimina. Ser
+exato exigiria desenhar as seções sem recorte num canvas auxiliar e copiar a área, o que volta a rasterizar o painel
+inteiro a cada quadro e desfaz o ganho desta etapa. Não verificado em canvas com GPU fora do headless.
