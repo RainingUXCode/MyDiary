@@ -4,7 +4,7 @@ Regras permanentes (valem em todo pedido):
 
 - Responda em português do Brasil. Resumo final de no máximo 20 linhas: implementado / testado / pendente.
 - Só altere arquivos em web/. Nunca altere o Java, fontes, músicas, SFX, imagens, posicionamento nem as referências aprovadas. `npm run checksum:assets` deve passar.
-- Não apague nem mova nada. Sem merge e sem deploy. Commit e push só na branch web-mobile e só quando o pedido autorizar.
+- Não apague nem mova nada. Commit e push só quando eu autorizar no prompt, e somente na branch que eu indicar. Hoje a branch de trabalho e de produção é a main, e um push nela publica automaticamente no endereço público da Vercel; a web-mobile fica como cópia de referência. Sem merge nem force push.
 - Alterações cirúrgicas, sem refatorações não pedidas. Sem novas dependências de execução (só React). Dependência de desenvolvimento só com justificativa.
 - Geometria, cores e regras vêm do código Java (commit 64b34c1); nada de ajuste visual por tentativa.
 - Fidelidade visual: o critério final é a minha avaliação dos compostos Java | Web | diff. Não defina limites nem acrescente medições além do que for pedido.
